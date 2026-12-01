@@ -340,10 +340,16 @@
     var session = null;
     if (sb) { try { session = (await sb.auth.getSession()).data.session; } catch (e) {} }
     if (session) {
-      var res = await sb.from('profiles').select('role, full_name').eq('id', session.user.id).single();
+      var res = await sb.from('profiles').select('*').eq('id', session.user.id).maybeSingle();
       var role = res.data && res.data.role;
-      if (role !== 'admin' && role !== 'super_admin') { await sb.auth.signOut(); location.href = 'login.html'; return; }
-      state.role = role; state.name = (res.data.full_name || session.user.email || '').trim() || state.name;
+      if (!role) {
+        var u = await sb.auth.getUser();
+        var meta = (u.data && u.data.user && u.data.user.user_metadata) || {};
+        role = meta.role || meta.user_role;
+      }
+      if (role !== 'admin' && role !== 'super_admin') { await sb.auth.signOut(); location.href = 'login.html?err=role'; return; }
+      state.role = role;
+      state.name = ((res.data && (res.data.full_name || res.data.name)) || session.user.email || '').trim() || state.name;
     } else if (demo === 'admin' || demo === 'super_admin') {
       state.demo = true; state.role = demo; state.name = demo === 'admin' ? 'هبة جمال' : 'سيف سكر';
     } else { location.href = 'login.html'; return; }

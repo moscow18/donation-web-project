@@ -8,17 +8,6 @@ document.addEventListener('DOMContentLoaded', async () => {
   window.KiswahLoader.show('جاري التحقق من الجلسة...');
 
   sb = await window.KiswahRealtime.getClient();
-  if (!sb) {
-    window.KiswahLoader.hide();
-    window.showKiswahToast('تعذر الاتصال بخادم قاعدة البيانات.');
-    return;
-  }
-
-  const { data: { session } } = await sb.auth.getSession();
-  if (session?.user) {
-    await redirectByUserRole(session.user.id);
-    return;
-  }
 
   setupViewNavigation();
   setupAccountTypeToggle();
@@ -31,25 +20,79 @@ document.addEventListener('DOMContentLoaded', async () => {
   setupOtpVerifyForm();
   setupNewPasswordForm();
 
+  if (!sb) {
+    window.KiswahLoader.hide();
+    window.showKiswahToast('تعذر الاتصال بخادم قاعدة البيانات. تحقق من الاتصال بالإنترنت وحاول مرة أخرى.');
+    return;
+  }
+
+  sb.auth.onAuthStateChange((event) => {
+    if (event === 'PASSWORD_RECOVERY') {
+      window.KiswahLoader.hide();
+      showView('view-new-password');
+    }
+  });
+  const hash = window.location.hash || '';
+  const search = window.location.search || '';
+  if (/type=recovery|access_token=/.test(hash) || /code=/.test(search)) {
+    window.KiswahLoader.hide();
+    showView('view-new-password');
+    return;
+  }
+  if (/error=/.test(hash)) {
+    window.KiswahLoader.hide();
+    showView('view-forgot');
+    window.showKiswahToast('الرابط منتهي الصلاحية. اطلب رابط استعادة جديد.');
+    return;
+  }
+
+  const { data: { session } } = await sb.auth.getSession();
+  if (session && session.user) {
+    await redirectByUserRole(session.user.id);
+    return;
+  }
+
   window.KiswahLoader.hide();
+  if (new URLSearchParams(window.location.search).get('err') === 'role') {
+    window.showKiswahToast('هذا الحساب ليس حساب مشرف. تواصل مع المشرف العام لترقية الصلاحية.');
+  }
 });
 
 async function redirectByUserRole(userId) {
   window.KiswahLoader.show('جاري التحقق من صلاحيات الإدارة...');
-  const { data: profile } = await sb
-    .from('profiles')
-    .select('role')
-    .eq('id', userId)
-    .single();
+  let role = null;
+  let profileError = null;
 
-  const role = profile?.role || 'donor';
+  const { data: profile, error } = await sb
+    .from('profiles')
+    .select('*')
+    .eq('id', userId)
+    .maybeSingle();
+  if (error) profileError = error;
+  role = profile && profile.role ? profile.role : null;
+
+  if (!role) {
+    const { data: userData } = await sb.auth.getUser();
+    const meta = (userData && userData.user && userData.user.user_metadata) || {};
+    role = meta.role || meta.user_role || null;
+  }
+
   if (role === 'admin' || role === 'super_admin') {
     window.location.href = 'dashboard.html';
-  } else {
-    window.KiswahLoader.hide();
-    await sb.auth.signOut();
-    window.showKiswahToast('بوابة الويب مخصصة للمشرفين (Admin / Super Admin) والمخزن فقط. يرجى استخدام تطبيق الموبايل.');
+    return;
   }
+
+  window.KiswahLoader.hide();
+  if (profileError) {
+    window.showKiswahToast('تعذر قراءة صلاحيات الحساب: ' + profileError.message);
+    return;
+  }
+  if (!role) {
+    window.showKiswahToast('لا يوجد ملف تعريف (profiles) مرتبط بهذا الحساب. تواصل مع المشرف العام.');
+    return;
+  }
+  await sb.auth.signOut();
+  window.showKiswahToast('بوابة الويب مخصصة للمشرفين (Admin / Super Admin). يرجى استخدام تطبيق الموبايل.');
 }
 
 function showView(viewId) {
@@ -126,6 +169,7 @@ function startOtpCountdown() {
   clearInterval(otpTimerInterval);
   let seconds = 59;
   const timerEl = document.getElementById('otp-timer-text');
+  if (!timerEl) return;
 
   otpTimerInterval = setInterval(() => {
     seconds--;
@@ -134,10 +178,11 @@ function startOtpCountdown() {
     } else {
       clearInterval(otpTimerInterval);
       timerEl.innerHTML = `<a href="javascript:void(0)" id="resend-otp-now" style="font-weight:700; color:var(--gold);">إعادة إرسال الرمز</a>`;
-      document.getElementById('resend-otp-now').addEventListener('click', async () => {
+      const resend = document.getElementById('resend-otp-now');
+      if (resend) resend.addEventListener('click', async () => {
         window.KiswahLoader.show('جاري إعادة إرسال الرمز إلى بريدك الإلكتروني...');
         if (pendingOtpType === 'recovery') {
-          await sb.auth.resetPasswordForEmail(pendingOtpEmail);
+          await sb.auth.resetPasswordForEmail(pendingOtpEmail, { redirectTo: window.location.origin + '/pages/login.html' });
         } else {
           await sb.auth.resend({ type: 'signup', email: pendingOtpEmail });
         }
@@ -172,10 +217,12 @@ function setupSocialOAuth() {
 
 function setupLoginForm() {
   const form = document.getElementById('login-form');
+  if (!form) return;
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const email = document.getElementById('login-email').value.trim();
     const password = document.getElementById('login-password').value;
+    if (!sb) { window.showKiswahToast('تعذر الاتصال بالخادم. أعد تحميل الصفحة.'); return; }
 
     window.KiswahLoader.show('جاري تسجيل الدخول...');
 
@@ -183,7 +230,12 @@ function setupLoginForm() {
 
     if (error) {
       window.KiswahLoader.hide();
-      window.showKiswahToast('البريد الإلكتروني أو كلمة المرور غير صحيحة.');
+      const msg = /invalid/i.test(error.message)
+        ? 'البريد الإلكتروني أو كلمة المرور غير صحيحة.'
+        : /confirm/i.test(error.message)
+          ? 'الحساب لم يتم تأكيده. راجع بريدك الإلكتروني.'
+          : 'تعذر تسجيل الدخول: ' + error.message;
+      window.showKiswahToast(msg);
       return;
     }
 
@@ -231,7 +283,7 @@ function setupRegisterForm() {
       document.querySelectorAll('#otp-inputs-container .otp-input').forEach(i => (i.value = ''));
       showView('view-otp');
       startOtpCountdown();
-      window.showKiswahToast('تم إرسال رمز التحقق المكون من 6 أرقام إلى بريدك الإلكتروني.');
+      window.showKiswahToast('تم إرسال رسالة الاستعادة. افتح الرابط في البريد، أو أدخل الرمز المكوّن من 6 أرقام هنا.');
       return;
     }
 
@@ -243,15 +295,19 @@ function setupRegisterForm() {
 
 function setupForgotForm() {
   const form = document.getElementById('forgot-form');
+  if (!form) return;
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
 
     const email = document.getElementById('forgot-email').value.trim();
     if (!email) return;
 
+    if (!sb) { window.showKiswahToast('تعذر الاتصال بالخادم. أعد تحميل الصفحة.'); return; }
     window.KiswahLoader.show('جاري إرسال رمز الاستعادة إلى بريدك الإلكتروني...');
 
-    const { error } = await sb.auth.resetPasswordForEmail(email);
+    const { error } = await sb.auth.resetPasswordForEmail(email, {
+      redirectTo: window.location.origin + '/pages/login.html'
+    });
 
     window.KiswahLoader.hide();
 
@@ -266,12 +322,13 @@ function setupForgotForm() {
     document.querySelectorAll('#otp-inputs-container .otp-input').forEach(i => (i.value = ''));
     showView('view-otp');
     startOtpCountdown();
-    window.showKiswahToast('تم إرسال رمز التحقق المكون من 6 أرقام إلى بريدك الإلكتروني.');
+    window.showKiswahToast('تم إرسال رسالة الاستعادة. افتح الرابط في البريد، أو أدخل الرمز المكوّن من 6 أرقام هنا.');
   });
 }
 
 function setupOtpVerifyForm() {
   const form = document.getElementById('otp-form');
+  if (!form) return;
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
 
@@ -310,6 +367,7 @@ function setupOtpVerifyForm() {
 
 function setupNewPasswordForm() {
   const form = document.getElementById('new-pass-form');
+  if (!form) return;
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
 
@@ -338,6 +396,8 @@ function setupNewPasswordForm() {
     }
 
     window.showKiswahToast('تم تغيير كلمة المرور بنجاح!');
+    const { data: { session } } = await sb.auth.getSession();
+    if (session && session.user) { await redirectByUserRole(session.user.id); return; }
     showView('view-login');
   });
 }
