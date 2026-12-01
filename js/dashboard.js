@@ -361,7 +361,7 @@
           role = meta.role || meta.user_role || null;
         }
         if (role !== 'admin' && role !== 'super_admin') {
-          try { await sb.auth.signOut(); } catch (e) {}
+          try { await withTimeout(sb.auth.signOut(), 6000); } catch (e) {}
           location.href = 'login.html?err=role';
           return;
         }

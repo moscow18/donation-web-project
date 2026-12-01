@@ -419,7 +419,8 @@ function setupNewPasswordForm() {
       const sres = await withTimeout(sb.auth.getSession(), 8000);
       const session = sres && !sres.__timeout && sres.data ? sres.data.session : null;
       if (session && session.user) {
-        await redirectByUserRole(session.user.id);
+        // The session is already valid after the update; let the dashboard resolve the role.
+        window.location.href = 'dashboard.html';
         return;
       }
       showView('view-login');
