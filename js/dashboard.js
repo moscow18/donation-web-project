@@ -2,7 +2,7 @@
   'use strict';
   
   var qs = new URLSearchParams(location.search);
-  var state = { role: 'super_admin', name: 'سيف سكر', screen: 'home', arg: null, f: {}, missing: false };
+  var state = { role: null, name: '', screen: 'home', arg: null, f: {}, missing: false };
 
   /* ---------- icons ---------- */
   var P = {
