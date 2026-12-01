@@ -61,8 +61,8 @@ function showView(viewId) {
 }
 
 function setupViewNavigation() {
-  document.getElementById('go-register-btn').addEventListener('click', () => showView('view-register'));
-  document.getElementById('go-login-btn').addEventListener('click', () => showView('view-login'));
+  document.getElementById('go-register-btn')?.addEventListener('click', () => showView('view-register'));
+  document.getElementById('go-login-btn')?.addEventListener('click', () => showView('view-login'));
   document.getElementById('go-forgot-btn').addEventListener('click', () => showView('view-forgot'));
   document.getElementById('back-login-from-forgot').addEventListener('click', () => showView('view-login'));
   document.getElementById('change-email-btn').addEventListener('click', () => showView('view-forgot'));
@@ -193,6 +193,7 @@ function setupLoginForm() {
 
 function setupRegisterForm() {
   const form = document.getElementById('register-form');
+  if (!form) return;
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
 
