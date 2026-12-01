@@ -157,9 +157,9 @@
   S.donations = function () {
     var sa = state.role === 'super_admin';
     return head('التبرعات', 'كل التبرعات الواردة وحالة كل قطعة', btn('تصدير','ghost','down') + (sa ? btn('تسجيل تبرع يدوي','primary','plus') : '')) +
-      kpis([['كل التبرعات','2,841','+12% عن الشهر الماضي','gift','up'],['قيد المراجعة','62','تحتاج قراراً','clock'],['في المخزون','3,412','قطعة جاهزة','box'],['تم التسليم','9,316','قطعة وصلت لأسر','truck','up']]) +
+      (state.live ? kpis([['كل التبرعات',fmt(D.donations.length),'من قاعدة البيانات','gift'],['قيد المراجعة',fmt(D.donations.filter(function(x){return x[5]==='pending'}).length),'تحتاج قراراً','clock'],['في المخزون',fmt(D.donations.filter(function(x){return x[5]==='in_stock'}).length),'جاهزة','box'],['تم التسليم',fmt(D.donations.filter(function(x){return x[5]==='delivered'}).length),'وصلت لأسر','truck']]) : kpis([['كل التبرعات','2,841','+12% عن الشهر الماضي','gift','up'],['قيد المراجعة','62','تحتاج قراراً','clock'],['في المخزون','3,412','قطعة جاهزة','box'],['تم التسليم','9,316','قطعة وصلت لأسر','truck','up']])) +
       card('كل التبرعات', '<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px">' + tabs(['الكل','قيد المراجعة','في المخزون','محجوزة','تم التسليم','مرفوضة']) + '<span class="tb-search" style="margin-inline-start:auto;max-width:240px;padding:5px 12px">' + ic('search',14) + '<input placeholder="بحث"></span></div>' +
-        '<div data-go-row="donation">' + table(['المتبرع','المنطقة','الكمية','الفئة','الحالة',''], donationsRows(8)) + '</div>' + pager(8, 2841));
+        '<div data-go-row="donation">' + table(['المتبرع','المنطقة','الكمية','الفئة','الحالة',''], donationsRows(8)) + '</div>' + pager(Math.min(8, D.donations.length), state.live ? D.donations.length : 2841));
   };
 
   S.donation = function () {
@@ -311,7 +311,9 @@
   function render() {
     if (!allowed(state.screen)) state.screen = 'home';
     shell();
-    document.getElementById('page').innerHTML = S[state.screen]();
+    var LIVE_SCREENS = { donations:1, settings:1 };
+    var note = (state.live && !LIVE_SCREENS[state.screen]) ? '<div class="warn-box" style="margin:0 0 14px;background:var(--warn-bg);border-color:#EBDFCB;color:#7A5A22">' + ic('alert',14) + '<span>' + (state.screen === 'home' ? 'جدول أحدث التبرعات حقيقي. باقي الأرقام والرسوم تجريبية حتى تُنشأ جداولها.' : 'هذه الشاشة تعرض بيانات تجريبية. الجدول الخاص بها لم يُنشأ في قاعدة البيانات بعد.') + '</span></div>' : '';
+    document.getElementById('page').innerHTML = note + S[state.screen]();
     document.getElementById('app').classList.remove('drawer-open');
     document.getElementById('sidebar').classList.remove('open');
     window.scrollTo(0, 0);
@@ -333,6 +335,19 @@
   window.addEventListener('hashchange', fromHash);
 
   /* ---------- boot: real session first, demo only via ?demo= with no session ---------- */
+  var SMAP = { 'قيد المراجعة':'pending','تم الاستلام':'received','في المخزون':'in_stock','محجوزة':'reserved','تم التسليم':'delivered','مرفوض':'rejected','مرفوضة':'rejected','مقبول':'approved' };
+  async function loadLive(sb) {
+    var r = await withTimeout(sb.from('donations').select('*').order('created_at', { ascending: false }).limit(200), 10000);
+    if (!r || r.__timeout || r.error || !r.data) return false;
+    state.live = true;
+    state.total = r.data.length;
+    D.donations = r.data.map(function (x) {
+      var d = new Date(x.created_at);
+      return ['KS-' + String(x.id).slice(0, 4).toUpperCase(), x.donor_name || 'متبرع', x.pickup_mode || '—', (x.actual_pieces_count || x.pieces_count || 0) + ' قطعة',
+        x.confirmed_category || x.suggested_category || '—', SMAP[x.status] || 'pending'];
+    });
+    return true;
+  }
   function withTimeout(pr, ms) {
     return Promise.race([pr, new Promise(function (r) { setTimeout(function () { r({ __timeout: true }); }, ms); })]);
   }
@@ -366,6 +381,7 @@
           return;
         }
         state.role = role;
+        try { await loadLive(sb); } catch (e) {}
         state.name = ((row && (row.full_name || row.name)) || session.user.email || '').trim() || state.name;
       } else if (demo === 'admin' || demo === 'super_admin') {
         state.demo = true; state.role = demo; state.name = demo === 'admin' ? 'هبة جمال' : 'سيف سكر';
