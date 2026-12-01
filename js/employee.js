@@ -52,7 +52,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   currentProfile = profile;
 
   if (!currentProfile || currentProfile.role === 'donor') {
-    window.location.href = 'dashboard.html';
+    window.location.href = 'donor.html';
     return;
   }
 

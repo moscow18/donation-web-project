@@ -44,7 +44,7 @@ async function redirectByUserRole(userId) {
 
   const role = profile?.role || 'donor';
   if (role === 'admin' || role === 'super_admin') {
-    window.location.href = 'admin.html';
+    window.location.href = 'dashboard.html';
   } else {
     window.KiswahLoader.hide();
     await sb.auth.signOut();

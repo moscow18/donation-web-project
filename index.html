@@ -4,7 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>كسوة — من خزانتك، إلى من يحتاجها</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/figma.css">
 </head>
 <body>
 
@@ -32,7 +34,7 @@
 
       <div class="nav-actions">
         <a href="pages/login.html" id="nav-login-btn" class="btn-secondary">تسجيل الدخول</a>
-        <a href="pages/dashboard.html" id="nav-start-btn" class="btn-primary">ابدأ الآن</a>
+        <a href="pages/donor.html" id="nav-start-btn" class="btn-primary">ابدأ الآن</a>
       </div>
     </div>
   </header>
@@ -56,7 +58,7 @@
             <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M3 20.5v-17c0-.83.94-1.3 1.6-.8l14 8.5c.6.37.6 1.23 0 1.6l-14 8.5c-.66.5-1.6.03-1.6-.8z"/></svg>
             <span>Google Play</span>
           </a>
-          <a href="pages/dashboard.html" class="btn-secondary">تبرع عبر الويب</a>
+          <a href="pages/donor.html" class="btn-secondary">تبرع عبر الويب</a>
         </div>
 
         <div class="hero-trust-row">
@@ -205,7 +207,7 @@
               <li>تتبع لحظي لحالة الاستلام والفحص</li>
               <li>تقرير شفاف بعدد القطع المستلمة فعلياً</li>
             </ul>
-            <a href="pages/dashboard.html" class="portal-link">ابدأ التبرع الآن ←</a>
+            <a href="pages/donor.html" class="portal-link">ابدأ التبرع الآن ←</a>
           </div>
         </article>
 
@@ -272,7 +274,7 @@
           <li><span class="bullet-check">✓</span><span>مطابقة فورية مع احتياجات الأسر المسجلة</span></li>
         </ul>
 
-        <a href="pages/dashboard.html" class="btn-secondary">جرّب التبرع الذكي الآن</a>
+        <a href="pages/donor.html" class="btn-secondary">جرّب التبرع الذكي الآن</a>
       </div>
 
       <div style="display:flex; justify-content:center;">
@@ -357,7 +359,7 @@
             <p>توفير الجواكت والملابس الشتوية الثقيلة للأسر والأطفال في المناطق الأكثر برودة.</p>
             <div class="progress-row"><span>تم جمع 7,800 قطعة</span><span>78%</span></div>
             <div class="progress-track"><div class="progress-fill" style="width:78%;"></div></div>
-            <a href="pages/dashboard.html" class="btn-secondary btn-full">ساهم في المبادرة</a>
+            <a href="pages/donor.html" class="btn-secondary btn-full">ساهم في المبادرة</a>
           </div>
         </article>
 
@@ -371,7 +373,7 @@
             <p>تجهيز الطلاب بالزي المدرسي والملابس اليومية بحالة ممتازة مع بداية العام الدراسي.</p>
             <div class="progress-row"><span>تم جمع 6,400 قطعة</span><span>64%</span></div>
             <div class="progress-track"><div class="progress-fill" style="width:64%;"></div></div>
-            <a href="pages/dashboard.html" class="btn-secondary btn-full">ساهم في المبادرة</a>
+            <a href="pages/donor.html" class="btn-secondary btn-full">ساهم في المبادرة</a>
           </div>
         </article>
 
@@ -385,7 +387,7 @@
             <p>إدخال الفرحة على قلوب الأطفال بملابس جديدة وكالجديدة قبل حلول العيد.</p>
             <div class="progress-row"><span>تم جمع 9,100 قطعة</span><span>91%</span></div>
             <div class="progress-track"><div class="progress-fill" style="width:91%;"></div></div>
-            <a href="pages/dashboard.html" class="btn-secondary btn-full">ساهم في المبادرة</a>
+            <a href="pages/donor.html" class="btn-secondary btn-full">ساهم في المبادرة</a>
           </div>
         </article>
       </div>
@@ -451,7 +453,7 @@
             <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M3 20.5v-17c0-.83.94-1.3 1.6-.8l14 8.5c.6.37.6 1.23 0 1.6l-14 8.5c-.66.5-1.6.03-1.6-.8z"/></svg>
             <span>Google Play</span>
           </a>
-          <a href="pages/dashboard.html" class="btn-secondary">الدخول إلى لوحة التبرعات</a>
+          <a href="pages/donor.html" class="btn-secondary">الدخول إلى لوحة التبرعات</a>
         </div>
       </div>
     </div>
@@ -487,9 +489,9 @@
         <div class="footer-col">
           <h4>البوابات</h4>
           <ul>
-            <li><a href="pages/dashboard.html">بوابة المتبرع</a></li>
+            <li><a href="pages/donor.html">بوابة المتبرع</a></li>
             <li><a href="pages/login.html">بوابة الأسرة المستفيدة</a></li>
-            <li><a href="pages/admin.html">بوابة الإدارة والموظفين</a></li>
+            <li><a href="pages/dashboard.html">بوابة الإدارة والموظفين</a></li>
           </ul>
         </div>
 
@@ -526,7 +528,7 @@
           const startBtn = document.getElementById('nav-start-btn');
           if (loginBtn) loginBtn.style.display = 'none';
           if (startBtn) {
-            startBtn.href = 'pages/admin.html';
+            startBtn.href = 'pages/dashboard.html';
             startBtn.textContent = 'لوحة الإدارة والمخزن';
           }
         }

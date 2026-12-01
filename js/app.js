@@ -227,7 +227,7 @@ document.addEventListener('click', async (e) => {
     }
     googleBtn.disabled = true;
     const baseDir = window.location.href.substring(0, window.location.href.lastIndexOf('/') + 1);
-    const redirectUrl = `${baseDir}dashboard.html`;
+    const redirectUrl = `${baseDir}donor.html`;
     const { error } = await supabaseClient.auth.signInWithOAuth({
       provider: 'google',
       options: {
@@ -258,7 +258,7 @@ document.addEventListener('click', async (e) => {
     }
     appleBtn.disabled = true;
     const baseDir = window.location.href.substring(0, window.location.href.lastIndexOf('/') + 1);
-    const redirectUrl = `${baseDir}dashboard.html`;
+    const redirectUrl = `${baseDir}donor.html`;
     const { error } = await supabaseClient.auth.signInWithOAuth({
       provider: 'apple',
       options: {
@@ -383,7 +383,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   const loginForm = document.getElementById('login-form');
   if (loginForm) {
     if (session) {
-      window.location.href = 'dashboard.html';
+      window.location.href = 'donor.html';
       return;
     }
 
@@ -409,7 +409,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           submitBtn.textContent = 'تسجيل الدخول';
           return;
         }
-        window.location.href = 'dashboard.html';
+        window.location.href = 'donor.html';
       } else {
         const rawPhone = document.getElementById('login-phone').value.trim();
         if (!rawPhone) {
@@ -426,7 +426,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           submitBtn.textContent = 'تسجيل الدخول';
           return;
         }
-        window.location.href = 'dashboard.html';
+        window.location.href = 'donor.html';
       }
     });
   }
@@ -466,7 +466,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   const registerForm = document.getElementById('register-form');
   if (registerForm) {
     if (session) {
-      window.location.href = 'dashboard.html';
+      window.location.href = 'donor.html';
       return;
     }
 
@@ -507,7 +507,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
       if (data.session) {
         await ensureUserProfile(data.user);
-        window.location.href = 'dashboard.html';
+        window.location.href = 'donor.html';
       } else {
         localStorage.setItem('kiswah_verify_email', email);
         localStorage.setItem('kiswah_otp_purpose', 'signup');
@@ -570,7 +570,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         localStorage.removeItem('kiswah_otp_purpose');
         showToast('تم تحديث كلمة المرور بنجاح، جاري الدخول...');
         setTimeout(() => {
-          window.location.href = 'dashboard.html';
+          window.location.href = 'donor.html';
         }, 800);
         return;
       }
@@ -594,7 +594,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       localStorage.removeItem('kiswah_otp_purpose');
       showToast('تم تفعيل الحساب بنجاح، جاري الانتقال إلى لوحة التحكم...');
       setTimeout(() => {
-        window.location.href = 'dashboard.html';
+        window.location.href = 'donor.html';
       }, 800);
     });
 
@@ -719,7 +719,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       await loadDashboardData(currentSession.user);
     } else {
       setTimeout(() => {
-        window.location.href = 'dashboard.html';
+        window.location.href = 'donor.html';
       }, 900);
     }
   };

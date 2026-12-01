@@ -1,17 +1,17 @@
 @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap');
 
 :root {
-  --bg-page: #F8F7F4;
-  --bg-sand: #EFECE6;
-  --green-dark: #183A2C;
-  --green-hover: #112A20;
-  --green-soft: #224D3B;
+  --bg-page: #F4F3EF;
+  --bg-sand: #F7F5F1;
+  --green-dark: #1E3B30;
+  --green-hover: #162C24;
+  --green-soft: #2A4A3D;
   --green-pill: #285643;
-  --gold: #C59B27;
-  --gold-soft: rgba(197, 155, 39, 0.14);
+  --gold: #896B42;
+  --gold-soft: #EFE6D7;
   --text-main: #1A2420;
   --text-muted: #5C6B64;
-  --border-light: #E2DFD7;
+  --border-light: #E8E5DE;
   --error-red: #C0392B;
   --error-soft: rgba(192, 57, 43, 0.1);
   --white: #FFFFFF;
@@ -19,7 +19,8 @@
   --radius-md: 20px;
   --radius-lg: 28px;
   --radius-pill: 9999px;
-  --font-main: 'IBM Plex Sans Arabic', 'Cairo', sans-serif;
+  --font-main: 'Cairo', 'IBM Plex Sans Arabic', sans-serif;
+  --sage: #A3B5A8;
   --shadow-card: 0 4px 20px rgba(24, 58, 44, 0.04);
   --shadow-hover: 0 10px 28px rgba(24, 58, 44, 0.08);
 }
