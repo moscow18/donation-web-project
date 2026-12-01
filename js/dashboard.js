@@ -1,8 +1,8 @@
 (function () {
   'use strict';
-  var D = window.KD;
+  
   var qs = new URLSearchParams(location.search);
-  var state = { role: 'super_admin', name: 'سيف سكر', demo: false, screen: 'home', arg: null };
+  var state = { role: 'super_admin', name: 'سيف سكر', screen: 'home', arg: null, f: {}, missing: false };
 
   /* ---------- icons ---------- */
   var P = {
@@ -64,31 +64,6 @@
   };
   var PARENT = { donation:'donations', family:'families', 'new-shipment':'shipments' };
 
-  /* ---------- shell ---------- */
-  function shell() {
-    var sa = state.role === 'super_admin';
-    var active = PARENT[state.screen] || state.screen;
-    var nav = NAV[state.role].map(function (g) {
-      return (g[0] ? '<div class="nav-label">' + g[0] + '</div>' : '') + g[1].map(function (i) {
-        var badge = (i[0]==='needs' ? '<span class="badge">3</span>' : '');
-        return '<button class="nav-item' + (active===i[0]?' active':'') + '" data-go="' + i[0] + '">' + ic(i[2]) + '<span>' + i[1] + '</span>' + badge + '</button>';
-      }).join('');
-    }).join('');
-    document.getElementById('sidebar').innerHTML =
-      '<div class="brand"><span class="mark">' + ic('hanger',20,1.7) + '</span><span class="name">كسوة</span></div>' +
-      '<div class="role-pill"><i></i>' + (sa ? 'المشرف العام' : 'مسؤول المخزن') + '</div>' +
-      '<nav class="nav">' + nav + '</nav>' +
-      '<div class="foot"><button class="nav-item" data-go="settings">' + ic('gear') + '<span>الإعدادات</span></button>' +
-      '<button class="nav-item" id="logout">' + ic('out') + '<span>تسجيل الخروج</span></button>' +
-      '<div class="user-card"><span class="av">' + state.name.charAt(0) + '</span><div><div class="nm">' + state.name + '</div><div class="sb">' + (sa ? 'كل المراكز' : 'مخزن مدينة نصر') + '</div></div></div></div>';
-    document.getElementById('topbar').innerHTML =
-      '<button class="tb-icon menu-btn" id="menu-btn" aria-label="القائمة">' + ic('menu',18) + '</button>' +
-      '<div class="tb-search">' + ic('search',15) + '<input placeholder="ابحث عن تبرع، أسرة، أو موظف…"></div><div class="tb-spacer"></div>' +
-      (state.demo ? '<span class="demo-tag">عرض تجريبي</span>' : '') +
-      '<span class="tb-pill">' + ic('cal',14) + 'نوفمبر 2026</span>' +
-      (sa ? '<span class="tb-pill">' + ic('pin',14) + 'كل المراكز</span>' : '') +
-      '<span class="tb-icon">' + ic('bell',16) + '<span class="dot"></span></span>';
-  }
   function head(title, sub, actions) {
     var parent = PARENT[state.screen];
     return '<div class="page-head"><div><div class="crumb">' + (parent ? '<b>' + TITLES[parent] + '</b>' + ic('chev',11) : '') + '<span>' + TITLES[state.screen] + '</span></div>' +
@@ -110,296 +85,557 @@
   function card(title, body, sub, end) {
     return '<section class="card"><div class="card-head"><h3>' + title + '</h3>' + (sub?'<span class="sub">' + sub + '</span>':'') + (end?'<div class="end">' + end + '</div>':'') + '</div><div class="card-pad" style="padding-top:2px">' + body + '</div></section>';
   }
-  function donut(parts, size) {
-    var r = 46, c = 2*Math.PI*r, off = 0, total = parts.reduce(function (a,b) { return a+b.c; },0);
+  /* ===================== LIVE DATA LAYER (Supabase) ===================== */
+  function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function withTimeout(pr, ms) {
+    return Promise.race([pr, new Promise(function (r) { setTimeout(function () { r({ __timeout: true }); }, ms); })]);
+  }
+  var SC = {
+    'قيد المراجعة': 'mut', 'تم الاستلام': 'info', 'في المخزون': 'ok', 'محجوزة': 'gold', 'تم التسليم': 'ok', 'مرفوض': 'red', 'مرفوضة': 'red',
+    'موثّقة': 'ok', 'قيد التحقق': 'warn', 'مفتوح': 'warn', 'تمت التلبية': 'ok', 'مسودة': 'mut', 'جاهزة للشحن': 'warn', 'في الطريق': 'info',
+    'نشط': 'ok', 'موقوف': 'mut'
+  };
+  function pill(k) { return '<span class="pill pill-' + (SC[k] || 'mut') + '"><i></i>' + esc(k || '—') + '</span>'; }
+  var sb = null;
+  var ROLE_AR = { super_admin: 'مشرف عام', admin: 'مسؤول مخزن', employee: 'موظف', donor: 'متبرع' };
+  var DAYS_AR = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+
+  function isMissing(e) { return e && (e.code === 'PGRST205' || e.code === '42P01' || /schema cache|does not exist|Could not find/i.test(e.message || '')); }
+  async function sel(table, o) {
+    o = o || {};
+    var q = sb.from(table).select(o.cols || '*');
+    (o.eq || []).forEach(function (f) { q = q.eq(f[0], f[1]); });
+    if (o.in) q = q.in(o.in[0], o.in[1]);
+    if (o.order) q = q.order(o.order, { ascending: !!o.asc });
+    if (o.limit) q = q.limit(o.limit);
+    var r = await withTimeout(q, 10000);
+    if (!r || r.__timeout) throw new Error('انتهت مهلة الاتصال بقاعدة البيانات');
+    if (r.error) { if (isMissing(r.error)) { state.missing = true; return []; } throw new Error(r.error.message); }
+    return r.data || [];
+  }
+  async function safeSel(table, o) { try { return await sel(table, o); } catch (e) { return []; } }
+  async function one(table, id) {
+    var r = await withTimeout(sb.from(table).select('*').eq('id', id).maybeSingle(), 10000);
+    if (!r || r.__timeout) throw new Error('انتهت مهلة الاتصال بقاعدة البيانات');
+    if (r.error) { if (isMissing(r.error)) { state.missing = true; return null; } throw new Error(r.error.message); }
+    return r.data || null;
+  }
+  async function mut(builder) {
+    var r = await withTimeout(builder, 12000);
+    if (!r || r.__timeout) throw new Error('انتهت مهلة الاتصال');
+    if (r.error) throw new Error(r.error.message);
+    return r.data;
+  }
+  function toast(m) { if (window.showKiswahToast) window.showKiswahToast(m); }
+  function fmt(n) { return Number(n || 0).toLocaleString('en-US'); }
+  function day(v) { if (!v) return '—'; var d = new Date(v); return isNaN(d) ? esc(v) : d.getDate() + ' ' + DAYS_AR[d.getMonth()] + ' ' + d.getFullYear(); }
+  function pname(p) { return (p && (p.full_name || p.name || p.email)) || ''; }
+
+  var dcat = function (d) { return d.confirmed_category || d.suggested_category || 'غير محدد'; };
+  var dpieces = function (d) { return Number(d.actual_pieces_count || d.pieces_count || 0); };
+  var dcode = function (d) { return 'KS-' + String(d.id).slice(0, 4).toUpperCase(); };
+  function profMap(list) { var m = {}; list.forEach(function (p) { m[p.id] = p; }); return m; }
+  function dname(d, pm) { return d.donor_name || pname(pm[d.donor_id] || pm[d.user_id]) || 'متبرع'; }
+  function by(list, f) { var m = {}; list.forEach(function (x) { var k = f(x); m[k] = (m[k] || 0) + 1; }); return m; }
+
+  function empty(msg, sub) {
+    return '<div class="card card-pad" style="text-align:center;padding:40px 20px"><div style="color:var(--gold);margin-bottom:8px">' + ic('box', 30, 1.4) + '</div><div class="strong" style="font-size:14px">' + msg + '</div>' + (sub ? '<div class="page-sub" style="margin-top:4px">' + sub + '</div>' : '') + '</div>';
+  }
+  function missingNote() {
+    return '<div class="warn-box" style="margin:0 0 14px;background:var(--warn-bg);border-color:#EBDFCB;color:#7A5A22">' + ic('alert', 14) + '<span>بعض جداول قاعدة البيانات لم تُنشأ بعد. شغّل ملف kiswah_schema.sql في Supabase SQL Editor ثم أعد تحميل الصفحة.</span></div>';
+  }
+  function table(heads, rows, hrefs) {
+    return '<div class="tbl-wrap"><table class="tbl"><thead><tr>' + heads.map(function (h) { return '<th>' + h + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      rows.map(function (r, i) { return '<tr' + (hrefs && hrefs[i] ? ' data-href="' + esc(hrefs[i]) + '" style="cursor:pointer"' : '') + '>' + r.map(function (c) { return '<td>' + c + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>';
+  }
+  function pager(n, total) { return '<div class="pager"><span class="count">عرض ' + fmt(n) + ' من ' + fmt(total) + '</span></div>'; }
+  function tabsF(list, on, key) {
+    return '<div class="tabs">' + list.map(function (t) { return '<button class="tab' + (t === on ? ' active' : '') + '" data-act="filter" data-key="' + key + '" data-val="' + esc(t) + '">' + esc(t) + '</button>'; }).join('') + '</div>';
+  }
+
+  function donut(parts, size, centerV, centerL) {
+    var r = 46, c = 2 * Math.PI * r, off = 0, total = parts.reduce(function (a, b) { return a + b.c; }, 0) || 1;
     var segs = parts.map(function (p) {
-      var len = c * p.c / total, s = '<circle cx="60" cy="60" r="' + r + '" fill="none" stroke="' + p.v + '" stroke-width="14" stroke-dasharray="' + (len-2) + ' ' + (c-len+2) + '" stroke-dashoffset="' + (-off) + '" transform="rotate(-90 60 60)"/>';
+      var len = c * p.c / total, s = '<circle cx="60" cy="60" r="' + r + '" fill="none" stroke="' + p.v + '" stroke-width="14" stroke-dasharray="' + Math.max(len - 2, 0) + ' ' + (c - len + 2) + '" stroke-dashoffset="' + (-off) + '" transform="rotate(-90 60 60)"/>';
       off += len; return s;
     }).join('');
-    return '<div class="donut-wrap"><svg width="' + (size||150) + '" height="' + (size||150) + '" viewBox="0 0 120 120">' + segs + '</svg><div class="donut-center"><div class="v num">3,412</div><div class="l">قطعة</div></div></div>';
+    return '<div class="donut-wrap"><svg width="' + (size || 150) + '" height="' + (size || 150) + '" viewBox="0 0 120 120"><circle cx="60" cy="60" r="46" fill="none" stroke="#F0EDE6" stroke-width="14"/>' + segs + '</svg><div class="donut-center"><div class="v num">' + fmt(centerV) + '</div><div class="l">' + (centerL || '') + '</div></div></div>';
   }
-  function legend() {
-    return '<div class="legend">' + D.cats.map(function (c) { return '<div class="row"><span class="sw" style="background:' + c.v + '"></span>' + c.n + '<span class="pc num">' + c.c + '%</span></div>'; }).join('') + '</div>';
+  function legend(parts) {
+    var total = parts.reduce(function (a, b) { return a + b.c; }, 0) || 1;
+    return '<div class="legend">' + parts.map(function (c) { return '<div class="row"><span class="sw" style="background:' + c.v + '"></span>' + esc(c.n) + '<span class="pc num">' + Math.round(c.c * 100 / total) + '%</span></div>'; }).join('') + '</div>';
   }
-  function bars() {
-    return '<div class="bars">' + D.bars.map(function (b) {
-      return '<div class="bar-g"><span style="height:' + b[0] + '%;background:#1E3B30"></span><span style="height:' + b[1] + '%;background:#A3B5A8"></span></div>';
-    }).join('') + '</div><div class="bar-x">' + D.months.map(function (m) { return '<span>' + m + '</span>'; }).join('') + '</div>';
+  var PAL = ['#1E3B30', '#896B42', '#A3B5A8', '#D9C7A5'];
+  function catParts(donations) {
+    var m = {}; donations.forEach(function (d) { var k = dcat(d); m[k] = (m[k] || 0) + (dpieces(d) || 1); });
+    var arr = Object.keys(m).map(function (k) { return { n: k, c: m[k] }; }).sort(function (a, b) { return b.c - a.c; });
+    var top = arr.slice(0, 3), rest = arr.slice(3).reduce(function (a, b) { return a + b.c; }, 0);
+    if (rest) top.push({ n: 'أخرى', c: rest });
+    return top.map(function (p, i) { p.v = PAL[i]; return p; });
   }
-  function donationsRows(n) {
-    return D.donations.slice(0, n).map(function (r) {
-      return ['<div class="cell-main">' + av(r[1]) + '<div><div class="t">' + r[1] + '</div><div class="s num">' + r[0] + '</div></div></div>', r[2], r[3], r[4], pill(r[5]), '<span class="dots">•••</span>'];
+  function monthBars(donations) {
+    var now = new Date(), keys = [], i;
+    for (i = 11; i >= 0; i--) { var d = new Date(now.getFullYear(), now.getMonth() - i, 1); keys.push({ y: d.getFullYear(), m: d.getMonth(), a: 0, b: 0 }); }
+    donations.forEach(function (x) {
+      var d = new Date(x.created_at); keys.forEach(function (k) { if (k.y === d.getFullYear() && k.m === d.getMonth()) { k.a++; if (x.status === 'تم التسليم') k.b++; } });
+    });
+    var max = Math.max.apply(null, keys.map(function (k) { return k.a; }).concat([1]));
+    return '<div class="bars">' + keys.map(function (k) { return '<div class="bar-g"><span style="height:' + Math.max(k.a * 100 / max, k.a ? 4 : 0) + '%;background:#1E3B30"></span><span style="height:' + Math.max(k.b * 100 / max, k.b ? 4 : 0) + '%;background:#A3B5A8"></span></div>'; }).join('') +
+      '</div><div class="bar-x">' + keys.map(function (k) { return '<span>' + DAYS_AR[k.m].slice(0, 3) + '</span>'; }).join('') + '</div>';
+  }
+
+  function donationRows(list, pm) {
+    return list.map(function (d) {
+      var nm = dname(d, pm);
+      return ['<div class="cell-main">' + av(nm) + '<div><div class="t">' + esc(nm) + '</div><div class="s num">' + dcode(d) + '</div></div></div>', esc(d.pickup_mode || '—'), '<span class="num">' + fmt(dpieces(d)) + '</span> قطعة', esc(dcat(d)), pill(d.status), '<span class="muted tiny">' + day(d.created_at) + '</span>'];
     });
   }
-  var DH = ['المتبرع','المنطقة','الكمية','الفئة','الحالة',''];
+  var DH = ['المتبرع', 'طريقة التسليم', 'الكمية', 'الفئة', 'الحالة', 'التاريخ'];
 
-  /* ---------- screens ---------- */
-  var S = {};
-
-  S.home = function () {
+  /* ---------- shell ---------- */
+  function shell() {
     var sa = state.role === 'super_admin';
-    var greet = '<div class="page-head"><div><div class="page-title">صباح الخير، ' + state.name.split(' ')[0] + '</div><div class="page-sub">' + (sa ? 'ملخص كل المراكز اليوم' : 'ملخص مخزن مدينة نصر اليوم') + '</div></div><div class="head-actions">' +
-      (sa ? btn('تصدير التقرير','ghost','down') + btn('تسجيل تبرع يدوي','primary','plus') : btn('شحنة جديدة','primary','plus','data-go="new-shipment"')) + '</div></div>';
-    var hero = '<div class="hero"><div class="hero-top"><div><h2>أثر يكبر مع كل دائرة</h2><p>' + (sa ? 'إجمالي أثر كسوة على كل المراكز' : 'أثر مخزن مدينة نصر هذا الشهر') + '</p></div></div>' +
-      '<div class="hero-stats"><div class="hero-stat"><div class="v num">12,480+</div><div class="l">قطعة تم التبرع بها</div></div><div class="hero-stat"><div class="v num">9,316</div><div class="l">قطعة وصلت لأسر</div></div><div class="hero-stat"><div class="v num">1,284</div><div class="l">أسرة مستفيدة</div></div><div class="hero-stat"><div class="v num">6</div><div class="l">مراكز نشطة</div></div></div></div>';
-    var journey = card('رحلة القطعة الآن', '<div class="pipe pipe-j" style="margin:0"><div class="st" style="background:#F7F5F1;border-color:#EFEBE2"><div class="v num">184</div><div class="l" style="color:var(--muted)">تم التصوير</div></div><div class="st" style="background:#F7F5F1;border-color:#EFEBE2"><div class="v num">62</div><div class="l" style="color:var(--muted)">استلام في المركز</div></div><div class="st" style="background:#F7F5F1;border-color:#EFEBE2"><div class="v num">3,412</div><div class="l" style="color:var(--muted)">في المخزون</div></div><div class="st" style="background:#F7F5F1;border-color:#EFEBE2"><div class="v num">128</div><div class="l" style="color:var(--muted)">محجوزة لأسرة</div></div><div class="st" style="background:#F7F5F1;border-color:#EFEBE2"><div class="v num">9,316</div><div class="l" style="color:var(--muted)">تم التسليم</div></div></div>');
-    var row2 = '<div class="split" style="margin-top:14px">' + card('حسب الفئة', '<div style="display:flex;align-items:center;gap:18px;flex-wrap:wrap;justify-content:center">' + donut(D.cats,150) + legend() + '</div>','المخزون الحالي') +
-      card('التبرعات على مدار 12 شهر', bars(), '', '<span class="tiny muted">● تبرعات &nbsp; <span style="color:#A3B5A8">●</span> تسليمات</span>') + '</div>';
-    var alerts = '<div class="alert-card"><h3>' + ic('alert',16) + 'تحتاج انتباهك</h3>' +
-      '<div class="alert-item"><span class="ic">' + ic('box',13) + '</span><div><div class="t">مخزون منخفض: جاكيتات 9-12</div><div class="s">متبقي 14 قطعة فقط</div></div><span class="go">' + ic('chev',14) + '</span></div>' +
-      '<div class="alert-item warn"><span class="ic">' + ic('clock',13) + '</span><div><div class="t">' + (sa ? '4 أسر في انتظار التوثيق' : '3 طلبات احتياج مفتوحة') + '</div><div class="s">' + (sa ? 'أقدمها منذ 5 أيام' : 'أقربها موعد 4 ديسمبر') + '</div></div><span class="go">' + ic('chev',14) + '</span></div>' +
-      '<div class="alert-item info"><span class="ic">' + ic('star',13) + '</span><div><div class="t">تقييم منخفض من مركز شبرا</div><div class="s">تقييم 1 من 5</div></div><span class="go">' + ic('chev',14) + '</span></div></div>';
-    var latest = card('أحدث التبرعات', table(DH, donationsRows(5)), '', btn('عرض الكل','ghost','', 'data-go="donations"'));
-    var tail = '<div class="split split-wide" style="margin-top:14px">' + latest + '<div>' + alerts + '</div></div>';
-    return greet + hero + journey + row2 + tail;
-  };
-
-  S.donations = function () {
-    var sa = state.role === 'super_admin';
-    return head('التبرعات', 'كل التبرعات الواردة وحالة كل قطعة', btn('تصدير','ghost','down') + (sa ? btn('تسجيل تبرع يدوي','primary','plus') : '')) +
-      (state.live ? kpis([['كل التبرعات',fmt(D.donations.length),'من قاعدة البيانات','gift'],['قيد المراجعة',fmt(D.donations.filter(function(x){return x[5]==='pending'}).length),'تحتاج قراراً','clock'],['في المخزون',fmt(D.donations.filter(function(x){return x[5]==='in_stock'}).length),'جاهزة','box'],['تم التسليم',fmt(D.donations.filter(function(x){return x[5]==='delivered'}).length),'وصلت لأسر','truck']]) : kpis([['كل التبرعات','2,841','+12% عن الشهر الماضي','gift','up'],['قيد المراجعة','62','تحتاج قراراً','clock'],['في المخزون','3,412','قطعة جاهزة','box'],['تم التسليم','9,316','قطعة وصلت لأسر','truck','up']])) +
-      card('كل التبرعات', '<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px">' + tabs(['الكل','قيد المراجعة','في المخزون','محجوزة','تم التسليم','مرفوضة']) + '<span class="tb-search" style="margin-inline-start:auto;max-width:240px;padding:5px 12px">' + ic('search',14) + '<input placeholder="بحث"></span></div>' +
-        '<div data-go-row="donation">' + table(['المتبرع','المنطقة','الكمية','الفئة','الحالة',''], donationsRows(8)) + '</div>' + pager(Math.min(8, D.donations.length), state.live ? D.donations.length : 2841));
-  };
-
-  S.donation = function () {
-    var steps = [['تم التصوير','10 نوفمبر، 9:12 ص','done'],['استلام في المركز','10 نوفمبر، 1:40 م','done'],['مراجعة الجودة','11 نوفمبر، 11:05 ص','done'],['في المخزون','12 نوفمبر، 10:00 ص','now'],['محجوزة لأسرة','في انتظار الحجز',''],['تم التسليم','',''] ];
-    var tl = '<div class="timeline">' + steps.map(function (s) { return '<div class="tl-item ' + s[2] + '"><span class="tl-dot">' + (s[2]==='done'?ic('check',11,2.4):'') + '</span><div><div class="tl-t">' + s[0] + '</div><div class="tl-s">' + s[1] + '</div></div></div>'; }).join('') + '</div>';
-    var items = '<div class="items-grid">' + [['قميص قطن','4','#1E3B30'],['بنطلون جينز','3','#896B42'],['جاكيت شتوي','2','#A3B5A8'],['حذاء رياضي','2','#B79B6E'],['كنزة صوف','1','#5E7F6C']].map(function (i) {
-      return '<div class="item-tile"><div class="ph" style="background:' + i[2] + '">' + ic('hanger',26,1.5) + '</div><div class="b"><span class="nm">' + i[0] + '</span><span class="q num">× ' + i[1] + '</span></div></div>'; }).join('') + '</div>';
-    return head('تبرع KS-2841', 'مدينة نصر · 10 نوفمبر 2026', btn('رفض','ghost','x') + btn('قبول وإضافة للمخزون','primary','check')) +
-      '<div class="detail-grid"><div class="side-col">' +
-        '<section class="card profile-card"><div class="profile-top"><span class="av" style="width:44px;height:44px;border-radius:14px;background:#EFE6D7;color:#896B42;display:grid;place-items:center;font-weight:800">س</span><div><div class="strong">سيف سكر</div><div class="tiny muted">متبرع منذ 2025</div></div></div>' +
-        '<div class="profile-stats"><div><div class="v num">14</div><div class="l">تبرعاً</div></div><div><div class="v num">186</div><div class="l">قطعة</div></div><div><div class="v num">4.9</div><div class="l">تقييم</div></div></div>' +
-        '<div class="info-list"><div class="row"><span class="k">الهاتف</span><span class="v num" dir="ltr">+20 100 123 4567</span></div><div class="row"><span class="k">العنوان</span><span class="v">مدينة نصر، القاهرة</span></div><div class="row"><span class="k">طريقة التسليم</span><span class="v">استلام من المنزل</span></div></div></section>' +
-        '<div class="code-card"><div class="l">رمز الاستلام</div><div class="c num">48 29 17</div><div class="s">يُعرض للمندوب عند الاستلام</div></div></div>' +
-      '<div class="side-col">' +
-        card('رحلة التبرع', tl) +
-        card('القطع في التبرع', items, '12 قطعة') +
-        '<div class="ai-card"><h4>' + ic('camera',15) + 'تحليل الصور بالذكاء الاصطناعي</h4><p>تم التعرف على 12 قطعة من 3 صور. الحالة العامة جيدة والمقاسات مطابقة للفئات العمرية.</p><div class="ai-stats"><div><div class="v num">96%</div><div class="l">دقة التعرف</div></div><div><div class="v num">12</div><div class="l">قطعة</div></div><div><div class="v">جيدة</div><div class="l">الحالة</div></div></div></div>' +
-      '</div></div>';
-  };
-
-  S.inventory = function () {
-    var sa = state.role === 'super_admin';
-    var cats = ['ملابس','ألعاب','أحذية','أدوات مدرسية','بطاطين'];
-    var cc = '<div class="cats">' + cats.map(function (c,i) { return '<div class="cat"><div class="thumb" style="background:' + tints[i] + '">' + ic(i===2?'box':'hanger',30,1.4) + '<span class="cnt num">' + fmt([1480,820,580,512,230][i]) + '</span></div><div class="body"><div class="nm">' + c + '</div><div class="sub">متاح للحجز</div><div class="track"><i style="width:' + [82,64,48,55,30][i] + '%"></i></div></div></div>'; }).join('') + '</div>';
-    var shades = ['#F4EFE5','#E7DCC4','#D3C09A','#B79B6E','#896B42'];
-    var heat = '<table class="hm"><thead><tr><th></th>' + D.ages.map(function (a) { return '<th>' + a + ' سنة</th>'; }).join('') + '</tr></thead><tbody>' + D.heat.map(function (r) {
-      return '<tr><td class="lab">' + r[0] + '</td>' + r[1].map(function (v) { var s = Math.min(4, Math.floor(v/10)); return '<td class="num" style="background:' + shades[s] + ';color:' + (s>=3?'#fff':'#33403A') + '">' + v + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table>' +
-      '<div class="hm-legend">أقل<i style="background:#F4EFE5"></i><i style="background:#D3C09A"></i><i style="background:#896B42"></i>أكثر</div>';
-    return head('المخزون', 'الكميات المتاحة حسب الفئة والعمر', btn('تصدير','ghost','down') + btn('تعديل كمية','primary','plus')) +
-      kpis([['إجمالي القطع','3,412','في كل المراكز','box'],['محجوزة','128','لأسر موثّقة','heart'],['منخفضة المخزون','7','أصناف تحتاج توريد','alert','dn'],['أُضيف هذا الأسبوع','214','+8%','gift','up']]) +
-      card('الفئات', cc) + '<div style="height:14px"></div>' +
-      '<div class="split">' + card('خريطة المخزون حسب العمر', heat, 'عدد القطع') +
-      card('أصناف منخفضة', table(['الصنف','المتاح','الحد الأدنى'], [['جاكيتات 9-12','<span class="pill pill-red num">14</span>','40'],['أحذية 3-5','<span class="pill pill-warn num">22</span>','40'],['بناطيل 13-16','<span class="pill pill-warn num">26</span>','40'],['بطاطين','<span class="pill pill-red num">9</span>','30']])) + '</div>';
-  };
-
-  S.families = function () {
-    return head('الأسر', 'الأسر المسجلة وحالة التوثيق', btn('تصدير','ghost','down')) +
-      kpis([['أسر مسجلة','1,284','+36 هذا الشهر','heart','up'],['موثّقة','1,198','93%','shield'],['قيد التحقق','86','تحتاج مراجعة','clock'],['استلمت هذا الشهر','412','أسرة','gift']]) +
-      card('كل الأسر', '<div style="margin-bottom:12px">' + tabs(['الكل','موثّقة','قيد التحقق']) + '</div><div data-go-row="family">' +
-        table(['الأسرة','المنطقة','الأفراد','الحالة','تبرعات مستلمة',''], D.families.map(function (f) { return ['<div class="cell-main">' + av(f[0].replace('أسرة ','')) + '<div><div class="t">' + f[0] + '</div><div class="s num">' + f[1] + '</div></div></div>', f[2], '<span class="num">' + f[3] + '</span>', pill(f[4]), '<span class="num">' + f[5] + '</span>', '<span class="dots">•••</span>']; })) + '</div>' + pager(6,1284));
-  };
-
-  S.family = function () {
-    var kids = [['يوسف','8 سنوات','ذكر','مقاس 8'],['مريم','5 سنوات','أنثى','مقاس 5'],['آدم','11 سنة','ذكر','مقاس 11'],['ليلى','3 سنوات','أنثى','مقاس 3']];
-    var kc = '<div class="kids">' + kids.map(function (k) { return '<div class="kid"><div class="hd">' + av(k[0]) + '<div><div class="t strong">' + k[0] + '</div><div class="tiny muted">' + k[1] + '</div></div></div><div class="kv"><span>الجنس</span><b>' + k[2] + '</b></div><div class="kv"><span>المقاس</span><b>' + k[3] + '</b></div></div>'; }).join('') + '</div>';
-    var checks = [['صورة بطاقة الهوية',1],['إثبات السكن',1],['شهادة ميلاد الأطفال',1],['بحث اجتماعي',0],['زيارة ميدانية',0]];
-    var cl = '<div class="checklist">' + checks.map(function (c) { return '<div class="check' + (c[1]?' done':'') + '"><span class="bx">' + (c[1]?ic('check',10,3):'') + '</span>' + c[0] + '</div>'; }).join('') + '</div>';
-    var docs = '<div class="docs">' + ['بطاقة الهوية','إثبات السكن','شهادات الميلاد'].map(function (d) { return '<div class="doc"><span class="ic">' + ic('doc',14) + '</span><div><div class="strong">' + d + '</div><div class="tiny muted">PDF · 1.2 MB</div></div></div>'; }).join('') + '</div>';
-    return head('أسرة آمنة سعيد', 'F-1041 · شبرا', btn('رفض','ghost','x') + btn('توثيق الأسرة','primary','shield')) +
-      '<div class="detail-grid"><div class="side-col"><section class="card profile-card"><div class="profile-top"><span class="av" style="width:44px;height:44px;border-radius:14px;background:#EFE6D7;color:#896B42;display:grid;place-items:center;font-weight:800">آ</span><div><div class="strong">آمنة سعيد</div><div class="tiny muted">ربة الأسرة</div></div></div>' +
-      '<div class="profile-stats"><div><div class="v num">4</div><div class="l">أفراد</div></div><div><div class="v num">3</div><div class="l">أطفال</div></div><div><div class="v num">0</div><div class="l">استلام</div></div></div>' +
-      '<div class="info-list"><div class="row"><span class="k">الهاتف</span><span class="v num" dir="ltr">+20 111 555 0182</span></div><div class="row"><span class="k">العنوان</span><span class="v">شبرا، القاهرة</span></div><div class="row"><span class="k">الحالة</span>' + pill('review') + '</div></div></section>' +
-      '<div class="privacy-card"><h4>' + ic('shield',14) + 'خصوصية الأسرة</h4><p>بيانات الأسرة لا تظهر للمتبرعين. تُستخدم فقط للتوثيق وتحديد المقاسات.</p></div></div>' +
-      '<div class="side-col">' + card('الأطفال', kc, '4 أطفال') + '<div class="split split-eq">' + card('قائمة التوثيق', cl, '3 من 5') + card('المستندات', docs) + '</div></div></div>';
-  };
-
-  S.staff = function () {
-    return head('الموظفون', 'فريق المراكز والمخازن', btn('تصدير','ghost','down') + btn('إضافة موظف','primary','plus')) +
-      kpis([['كل الموظفين','48','في 6 مراكز','id'],['نشطون الآن','31','','check','up'],['أمناء مخازن','12','','box'],['مناديب توصيل','18','','truck']]) +
-      card('قائمة الموظفين', '<div style="margin-bottom:12px">' + tabs(['الكل','مديرو مراكز','أمناء مخازن','مناديب']) + '</div>' + table(['الموظف','الدور','المركز','الحالة','آخر نشاط',''], D.staff.map(function (s) { return ['<div class="cell-main">' + av(s[0],1) + '<div class="t">' + s[0] + '</div></div>', s[1], s[2], pill(s[3]), s[4], '<span class="dots">•••</span>']; })) + pager(6,48));
-  };
-
-  S.centers = function () {
-    return head('المراكز', 'مراكز الاستلام والتوزيع', btn('إضافة مركز','primary','plus')) +
-      kpis([['مراكز نشطة','6','من 6','pin'],['متوسط الإشغال','69%','','box'],['استلام اليوم','94','قطعة','gift','up'],['تسليم اليوم','61','قطعة','truck','up']]) +
-      '<div class="centers">' + D.centers.map(function (c) {
-        var k = c[1] > 85 ? 'red' : c[1] > 70 ? 'warn' : '';
-        return '<div class="center"><div class="hd">' + av(c[0].replace('مركز ',''),1) + '<span class="nm">' + c[0] + '</span>' + (c[1]>85 ? '<span class="pill pill-red">شبه ممتلئ</span>' : '<span class="pill pill-ok">متاح</span>') + '</div>' +
-          '<div class="st"><div><div class="v num">' + c[2] + '</div><div class="l">قطعة</div></div><div><div class="v num">' + Math.round(c[1]/9) + '</div><div class="l">موظفين</div></div><div><div class="v num">' + Math.round(c[1]*1.4) + '</div><div class="l">تسليم/أسبوع</div></div></div>' +
-          '<div class="cap"><span>السعة</span><b class="num">' + c[1] + '%</b></div><div class="track"><i class="' + k + '" style="width:' + c[1] + '%"></i></div><div class="tiny muted" style="margin-top:9px">المدير: ' + c[3] + '</div></div>'; }).join('') + '</div>';
-  };
-
-  S.supervisors = function () {
-    return head('المشرفون', 'حسابات المشرفين وصلاحياتهم', btn('إضافة مشرف','primary','plus','id="add-sup"')) +
-      kpis([['المشرفون','4','','shield'],['مشرف عام','1','','star'],['مسؤولو مخازن','3','','box'],['موقوفون','1','','x']]) +
-      card('كل المشرفين', table(['المشرف','البريد','النطاق','الصلاحية','الحالة',''], D.supervisors.map(function (s) { return ['<div class="cell-main">' + av(s[0],1) + '<div class="t">' + s[0] + '</div></div>', '<span dir="ltr">' + s[1] + '</span>', s[2], s[3]==='super' ? '<span class="pill pill-gold">مشرف عام</span>' : '<span class="pill pill-info">مسؤول مخزن</span>', pill(s[4]), '<span class="dots">•••</span>']; })));
-  };
-
-  S.ratings = function () {
-    var rb = '<div class="rating-box"><div class="big num">4.7</div><div class="stars">★★★★★</div><div class="cnt">من 1,082 تقييم</div>' + [[5,78],[4,15],[3,4],[2,2],[1,1]].map(function (r) { return '<div class="rrow"><span class="num">' + r[0] + '★</span><span class="bar"><i style="width:' + r[1] + '%"></i></span><span class="n num">' + r[1] + '%</span></div>'; }).join('') + '</div>';
-    var rv = D.reviews.map(function (r) { return '<div class="review' + (r[4]?' flag':'') + '"><div class="hd">' + av(r[0]) + '<span class="nm">' + r[0] + '</span><span class="stars">' + '★'.repeat(r[1]) + '☆'.repeat(5-r[1]) + '</span></div><p>' + r[2] + '</p><div class="meta"><span>' + r[3] + '</span>' + (r[4] ? '<span class="pill pill-red">يحتاج متابعة</span>' : '') + '</div></div>'; }).join('');
-    return head('التقييمات', 'آراء المتبرعين والأسر عن التجربة', btn('تصدير','ghost','down')) +
-      '<div class="split split-rate">' + '<div>' + rb + '<div style="height:14px"></div>' + card('حسب المركز', table(['المركز','التقييم'], D.centers.map(function (c,i) { return [c[0], '<b class="num">' + [4.9,4.8,4.7,4.6,4.2,4.8][i] + '</b> ★']; }))) + '</div>' +
-      card('أحدث التقييمات', '<div style="margin-bottom:6px">' + tabs(['الكل','منخفضة','الأعلى']) + '</div>' + rv);
-  };
-
-  S.reports = function () {
-    var rows = [['تقرير التبرعات الشهري','نوفمبر 2026'],['حركة المخزون','آخر 30 يوم'],['أداء المراكز','ربع سنوي'],['الأسر المستفيدة','نوفمبر 2026'],['تقييمات الخدمة','نوفمبر 2026']];
-    return head('التقارير', 'تصدير بيانات المنصة', btn('إنشاء تقرير','primary','plus')) +
-      '<div class="split">' + card('تقارير جاهزة', rows.map(function (r) { return '<div class="report-row"><span class="ic">' + ic('doc',13) + '</span><div><div class="t">' + r[0] + '</div><div class="s">' + r[1] + '</div></div><div class="btns"><button class="btn btn-sm btn-ghost xl">Excel</button><button class="btn btn-sm btn-ghost pdf">PDF</button></div></div>'; }).join('')) +
-      card('تقرير مخصص', '<div class="field"><label>نوع التقرير</label><select class="input"><option>التبرعات</option><option>المخزون</option><option>الأسر</option></select></div><div class="two"><div class="field"><label>من</label><input class="input" value="2026-11-01" dir="ltr"></div><div class="field"><label>إلى</label><input class="input" value="2026-11-30" dir="ltr"></div></div><div class="field"><label>المركز</label><select class="input"><option>كل المراكز</option></select></div>' + btn('تصدير','primary','down')) + '</div>' +
-      '<div style="height:14px"></div>' + card('ملخص الشهر', '<div class="two" style="gap:18px"><div>' + bars() + '</div><div style="display:flex;gap:18px;align-items:center;justify-content:center;flex-wrap:wrap">' + donut(D.cats,140) + legend() + '</div></div>');
-  };
-
-  S.needs = function () {
-    return head('طلبات الاحتياجات', 'طلبات الجمعيات والمراكز', btn('شحنة جديدة','primary','plus','data-go="new-shipment"')) +
-      kpis([['طلبات مفتوحة','3','تحتاج شحنة','list','dn'],['تمت تلبيتها','2','هذا الأسبوع','check','up'],['قطع مطلوبة','255','','box'],['أقرب موعد','4 ديسمبر','','cal']]) +
-      card('كل الطلبات', '<div style="margin-bottom:12px">' + tabs(['الكل','مفتوحة','تمت تلبيتها']) + '</div>' + table(['الطلب','الجهة','المطلوب','الكمية','الموعد','الحالة',''], D.needs.map(function (n) { return ['<span class="num strong">' + n[0] + '</span>', n[1], n[2], n[3], '<span class="num">' + n[4] + '</span>', pill(n[5]), n[5]==='open' ? '<button class="btn btn-sm btn-primary" data-go="new-shipment">تجهيز شحنة</button>' : '<span class="dots">•••</span>']; })));
-  };
-
-  S['new-shipment'] = function () {
-    var picks = [['قمصان قطن','1,120 متاح','#1E3B30',1],['بناطيل','840 متاح','#896B42',1],['جاكيتات شتوي','14 متاح','#A3B5A8',0]];
-    var blk = function (age, list) { return '<div class="age-block"><div class="hd"><h4>' + age + '</h4><span class="s">اختر الأصناف والكميات</span></div>' + list.map(function (p) { return '<div class="pick-row' + (p[3]?' on':'') + '"><span class="ph" style="background:' + p[2] + '">' + ic('hanger',18,1.5) + '</span><div><div class="nm">' + p[0] + '</div><div class="s">' + p[1] + '</div></div><span class="chk">' + (p[3]?ic('check',10,3):'') + '</span></div>'; }).join('') + '</div>'; };
-    return head('شحنة جديدة', 'جهّز شحنة لطلب REQ-310 · دار الأمل', btn('حفظ كمسودة','ghost') + btn('تأكيد الشحنة','primary','truck')) +
-      '<div class="ship-grid"><div>' + blk('0-5 سنوات', picks) + blk('6-12 سنة', picks.slice(0,2)) +
-        '<div class="warn-box">' + ic('alert',14) + '<span>جاكيتات الأطفال (0-5) متاحة بكمية 14 فقط. الطلب يحتاج 20.</span></div></div>' +
-      '<div class="side-col">' + card('تفاصيل التسليم', '<div class="field"><label>الجهة المستلمة</label><input class="input" value="دار الأمل"></div><div class="field"><label>موعد التسليم</label><div class="slots"><button class="slot on">4 ديسمبر</button><button class="slot">5 ديسمبر</button><button class="slot">6 ديسمبر</button></div></div><div class="field"><label>وقت الاستلام</label><div class="slots"><button class="slot on">10 ص</button><button class="slot">1 م</button><button class="slot">4 م</button></div></div>') +
-      '<div class="dark-card"><div class="row"><span>الأصناف</span><b class="num">5</b></div><div class="row"><span>إجمالي القطع</span><b class="num">60</b></div><div class="row"><span>المندوب</span><b>ياسر عوض</b></div><div class="sep"></div><div class="row"><span>الحالة</span><b>مسودة</b></div></div></div></div>';
-  };
-
-  S.shipments = function () {
-    return head('الشحنات', 'الشحنات الصادرة للجمعيات', btn('شحنة جديدة','primary','plus','data-go="new-shipment"')) +
-      kpis([['كل الشحنات','128','','truck'],['جاهزة للشحن','1','','box'],['في الطريق','1','','clock'],['تم التسليم','126','','check','up']]) +
-      card('كل الشحنات', '<div style="margin-bottom:12px">' + tabs(['الكل','جاهزة','في الطريق','تم التسليم']) + '</div>' + table(['الشحنة','الجهة','الكمية','الموعد','الحالة',''], D.shipments.map(function (s) { return ['<span class="num strong">' + s[0] + '</span>', s[1], s[2], '<span class="num">' + s[3] + '</span>', pill(s[4]), '<span class="dots">•••</span>']; })));
-  };
-
-  S.donors = function () {
-    return head('المتبرعين', 'كل من تبرع عبر كسوة', btn('تصدير','ghost','down')) +
-      kpis([['كل المتبرعين','3,904','+142 هذا الشهر','users','up'],['نشطون','1,216','تبرعوا آخر 90 يوم','heart'],['متبرعون متكررون','782','20%','star'],['متوسط القطع','7.4','لكل تبرع','gift']]) +
-      card('قائمة المتبرعين', table(['المتبرع','المنطقة','التبرعات','القطع','آخر تبرع',''], D.donors.slice(0,7).map(function (d,i) { return ['<div class="cell-main">' + av(d) + '<div class="t">' + d + '</div></div>', ['مدينة نصر','المعادي','الجيزة','التجمع','شبرا','الهرم','الزمالك'][i], '<span class="num">' + [14,9,7,6,5,5,3][i] + '</span>', '<span class="num">' + [186,102,88,60,64,41,30][i] + '</span>', '<span class="num">2026-11-' + (28-i*2) + '</span>', '<span class="dots">•••</span>']; })) + pager(7,3904));
-  };
-
-  S.beneficiaries = function () {
-    return head('المستفيدين', 'الأسر المستلمة لمخزنك', btn('تصدير','ghost','down')) +
-      kpis([['أسر مستفيدة','412','هذا الشهر','heart','up'],['قطع مُسلّمة','3,126','','truck'],['أسر جديدة','36','','plus'],['متوسط القطع','7.6','للأسرة','gift']]) +
-      card('الأسر المستفيدة', table(['الأسرة','المنطقة','الأفراد','آخر استلام',''], D.beneficiaries.map(function (b) { return ['<div class="cell-main">' + av(b[0].replace('أسرة ','')) + '<div><div class="t">' + b[0] + '</div><div class="s num">' + b[1] + '</div></div></div>', b[2], '<span class="num">' + b[3] + '</span>', b[4], '<span class="dots">•••</span>']; })) + pager(4,412));
-  };
-
-  S.settings = function () { return head('الإعدادات', 'تفضيلات الحساب', '') + card('الحساب', '<div class="two"><div class="field"><label>الاسم</label><input class="input" value="' + state.name + '"></div><div class="field"><label>البريد</label><input class="input" dir="ltr" value="admin@kiswah.org"></div></div>' + btn('حفظ','primary','check')); };
+    var active = PARENT[state.screen] || state.screen;
+    var nav = NAV[state.role].map(function (g) {
+      return (g[0] ? '<div class="nav-label">' + g[0] + '</div>' : '') + g[1].map(function (i) {
+        return '<button class="nav-item' + (active === i[0] ? ' active' : '') + '" data-go="' + i[0] + '">' + ic(i[2]) + '<span>' + i[1] + '</span></button>';
+      }).join('');
+    }).join('');
+    document.getElementById('sidebar').innerHTML =
+      '<div class="brand"><span class="mark">' + ic('hanger', 20, 1.7) + '</span><span class="name">كسوة</span></div>' +
+      '<div class="role-pill"><i></i>' + (sa ? 'المشرف العام' : 'مسؤول المخزن') + '</div>' +
+      '<nav class="nav">' + nav + '</nav>' +
+      '<div class="foot"><button class="nav-item" data-go="settings">' + ic('gear') + '<span>الإعدادات</span></button>' +
+      '<button class="nav-item" id="logout">' + ic('out') + '<span>تسجيل الخروج</span></button>' +
+      '<div class="user-card"><span class="av">' + esc(state.name.charAt(0)) + '</span><div><div class="nm">' + esc(state.name) + '</div><div class="sb">' + (sa ? 'كل المراكز' : 'مسؤول المخزن') + '</div></div></div></div>';
+    var now = new Date();
+    document.getElementById('topbar').innerHTML =
+      '<button class="tb-icon menu-btn" id="menu-btn" aria-label="القائمة">' + ic('menu', 18) + '</button><div class="tb-spacer"></div>' +
+      '<span class="tb-pill">' + ic('cal', 14) + DAYS_AR[now.getMonth()] + ' ' + now.getFullYear() + '</span>' +
+      '<span class="tb-icon">' + ic('bell', 16) + '</span>';
+  }
 
   /* ---------- modal ---------- */
-  function openModal() {
-    document.getElementById('modal-root').innerHTML = '<div class="overlay" id="ov"><div class="modal"><div class="mh"><h3>إضافة مشرف جديد</h3><button class="x" id="mx">' + ic('x',14) + '</button></div><div class="mb">' +
-      '<p class="page-sub" style="margin-bottom:12px">سيصل للمشرف رابط لتعيين كلمة المرور على بريده.</p>' +
-      '<div class="two"><div class="field"><label>الاسم الكامل</label><input class="input" placeholder="الاسم"></div><div class="field"><label>رقم الهاتف</label><input class="input" dir="ltr" placeholder="+20"></div></div>' +
-      '<div class="field"><label>البريد الإلكتروني</label><input class="input" dir="ltr" placeholder="name@kiswah.org"></div>' +
-      '<div class="two"><div class="field"><label>الصلاحية</label><select class="input"><option>مسؤول مخزن</option><option>مشرف عام</option></select></div><div class="field"><label>المركز</label><select class="input"><option>مدينة نصر</option><option>المعادي</option><option>الجيزة</option></select></div></div>' +
-      '</div><div class="mf"><button class="btn btn-primary" id="msave">إضافة المشرف</button><button class="btn btn-ghost" id="mx2">إلغاء</button></div></div></div>';
+  function fld(id, label, type, ph, val) { return '<div class="field"><label for="' + id + '">' + label + '</label><input class="input" id="' + id + '" type="' + (type || 'text') + '" placeholder="' + esc(ph || '') + '" value="' + esc(val == null ? '' : val) + '"' + (type === 'email' || type === 'tel' ? ' dir="ltr"' : '') + '></div>'; }
+  function sfld(id, label, opts, val) { return '<div class="field"><label for="' + id + '">' + label + '</label><select class="input" id="' + id + '">' + opts.map(function (o) { var v = Array.isArray(o) ? o[0] : o, l = Array.isArray(o) ? o[1] : o; return '<option value="' + esc(v) + '"' + (String(v) === String(val) ? ' selected' : '') + '>' + esc(l) + '</option>'; }).join('') + '</select></div>'; }
+  function openModal(title, bodyHtml, label, onSubmit) {
+    document.getElementById('modal-root').innerHTML = '<div class="overlay" id="ov"><div class="modal"><div class="mh"><h3>' + title + '</h3><button class="x" id="mx">' + ic('x', 14) + '</button></div><div class="mb">' + bodyHtml + '</div><div class="mf"><button class="btn btn-primary" id="msave">' + label + '</button><button class="btn btn-ghost" id="mx2">إلغاء</button></div></div></div>';
     var close = function () { document.getElementById('modal-root').innerHTML = ''; };
-    ['mx','mx2','msave','ov'].forEach(function (id) { var e = document.getElementById(id); if (e) e.onclick = function (ev) { if (id!=='ov' || ev.target===e) close(); }; });
+    document.getElementById('mx').onclick = close; document.getElementById('mx2').onclick = close;
+    document.getElementById('ov').onclick = function (e) { if (e.target.id === 'ov') close(); };
+    document.getElementById('msave').onclick = async function () {
+      var b = this; b.disabled = true; b.textContent = 'جاري الحفظ...';
+      try { await onSubmit(); close(); await render(); } catch (e) { b.disabled = false; b.textContent = label; toast('تعذر الحفظ: ' + e.message); }
+    };
   }
+  var V = function (id) { var e = document.getElementById(id); return e ? e.value.trim() : ''; };
+  async function centerOpts(withNone) { var c = await safeSel('centers', { order: 'name', asc: true }); return [['', withNone || 'بدون مركز']].concat(c.map(function (x) { return [x.id, x.name]; })); }
+
+  /* ---------- csv ---------- */
+  function csv(name, heads, rows) {
+    var line = function (a) { return a.map(function (v) { v = v == null ? '' : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(','); };
+    var blob = new Blob(['\ufeff' + [line(heads)].concat(rows.map(line)).join('\n')], { type: 'text/csv;charset=utf-8' });
+    var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name + '.csv'; document.body.appendChild(a); a.click(); a.remove();
+  }
+
+  /* ===================== SCREENS ===================== */
+  var S = {};
+  var LOW = 20;
+
+  S.home = async function () {
+    var sa = state.role === 'super_admin';
+    var r = await Promise.all([sel('donations', { order: 'created_at', limit: 1000 }), sel('families'), sel('centers'), sel('ratings'), sel('inventory'), sel('needs_requests'), sel('profiles')]);
+    var don = r[0], fam = r[1], cen = r[2], rat = r[3], inv = r[4], needs = r[5], pm = profMap(r[6]);
+    var pieces = don.reduce(function (a, d) { return a + dpieces(d); }, 0);
+    var delivered = don.filter(function (d) { return d.status === 'تم التسليم'; }).reduce(function (a, d) { return a + dpieces(d); }, 0);
+    var famOk = fam.filter(function (f) { return f.status === 'موثّقة'; }).length;
+    var cenOk = cen.filter(function (c) { return c.active !== false; }).length;
+    var greet = '<div class="page-head"><div><div class="page-title">صباح الخير، ' + esc(state.name.split(' ')[0]) + '</div><div class="page-sub">' + (sa ? 'ملخص كل المراكز' : 'ملخص المخزن') + '</div></div><div class="head-actions">' +
+      (sa ? btn('تصدير التقرير', 'ghost', 'down', 'data-go="reports"') : btn('شحنة جديدة', 'primary', 'plus', 'data-go="new-shipment"')) + '</div></div>';
+    var hero = '<div class="hero"><div class="hero-top"><div><h2>أثر يكبر مع كل دائرة</h2><p>إجمالي أثر كسوة</p></div></div><div class="hero-stats">' +
+      [[fmt(pieces), 'قطعة تم التبرع بها'], [fmt(delivered), 'قطعة وصلت لأسر'], [fmt(famOk), 'أسرة موثّقة'], [fmt(cenOk), 'مراكز نشطة']].map(function (x) { return '<div class="hero-stat"><div class="v num">' + x[0] + '</div><div class="l">' + x[1] + '</div></div>'; }).join('') + '</div></div>';
+    var stages = [['قيد المراجعة', 'قيد المراجعة'], ['تم الاستلام', 'استلام في المركز'], ['في المخزون', 'في المخزون'], ['محجوزة', 'محجوزة لأسرة'], ['تم التسليم', 'تم التسليم']];
+    var cnt = by(don, function (d) { return d.status; });
+    var journey = card('رحلة القطعة الآن', '<div class="pipe pipe-j" style="margin:0">' + stages.map(function (s) { return '<div class="st" style="background:#F7F5F1;border-color:#EFEBE2"><div class="v num">' + fmt(cnt[s[0]] || 0) + '</div><div class="l" style="color:var(--muted)">' + s[1] + '</div></div>'; }).join('') + '</div>');
+    var parts = catParts(don);
+    var catBody = parts.length ? '<div style="display:flex;align-items:center;gap:18px;flex-wrap:wrap;justify-content:center">' + donut(parts, 150, pieces, 'قطعة') + legend(parts) + '</div>' : empty('لا توجد تبرعات بعد');
+    var row2 = '<div class="split" style="margin-top:14px">' + card('حسب الفئة', catBody, 'كل التبرعات') +
+      card('التبرعات على مدار 12 شهر', monthBars(don), '', '<span class="tiny muted">● تبرعات &nbsp; <span style="color:#A3B5A8">●</span> تسليمات</span>') + '</div>';
+    var al = [];
+    var low = inv.filter(function (x) { return Number(x.quantity) < Number(x.min_quantity || LOW); });
+    if (low.length) al.push(['box', 'مخزون منخفض: ' + esc((low[0].subcategory || low[0].category) + ' ' + (low[0].age_group || '')), 'متبقي ' + fmt(low[0].quantity) + ' قطعة' + (low.length > 1 ? ' و' + (low.length - 1) + ' أصناف أخرى' : ''), '', 'inventory']);
+    var pf = fam.filter(function (f) { return f.status === 'قيد التحقق'; }).length;
+    if (pf && sa) al.push(['clock', pf + ' أسر في انتظار التوثيق', 'تحتاج مراجعة', 'warn', 'families']);
+    var pd = don.filter(function (d) { return d.status === 'قيد المراجعة'; }).length;
+    if (pd) al.push(['gift', pd + ' تبرعات قيد المراجعة', 'تحتاج قراراً', 'warn', 'donations']);
+    var lr = rat.filter(function (x) { return Number(x.stars) <= 2; }).length;
+    if (lr && sa) al.push(['star', lr + ' تقييمات منخفضة', 'تحتاج متابعة', 'info', 'ratings']);
+    var on = needs.filter(function (n) { return n.status === 'مفتوح'; }).length;
+    if (on && !sa) al.push(['list', on + ' طلبات احتياج مفتوحة', 'تحتاج شحنة', 'warn', 'needs']);
+    var alerts = '<div class="alert-card"><h3>' + ic('alert', 16) + 'تحتاج انتباهك</h3>' + (al.length ? al.map(function (a) { return '<div class="alert-item ' + a[3] + '" data-go="' + a[4] + '" style="cursor:pointer"><span class="ic">' + ic(a[0], 13) + '</span><div><div class="t">' + a[1] + '</div><div class="s">' + a[2] + '</div></div><span class="go">' + ic('chev', 14) + '</span></div>'; }).join('') : '<div class="page-sub" style="margin-top:8px">لا توجد تنبيهات الآن.</div>') + '</div>';
+    var latest = card('أحدث التبرعات', don.length ? table(DH, donationRows(don.slice(0, 5), pm), don.slice(0, 5).map(function (d) { return '#/donation/' + d.id; })) : empty('لا توجد تبرعات بعد'), '', btn('عرض الكل', 'ghost', '', 'data-go="donations"'));
+    return greet + hero + journey + row2 + '<div class="split split-wide" style="margin-top:14px">' + latest + '<div>' + alerts + '</div></div>';
+  };
+
+  S.donations = async function () {
+    var r = await Promise.all([sel('donations', { order: 'created_at', limit: 1000 }), sel('profiles')]);
+    var don = r[0], pm = profMap(r[1]);
+    var tabs = ['الكل', 'قيد المراجعة', 'في المخزون', 'محجوزة', 'تم التسليم', 'مرفوض'];
+    var f = state.f.donations || 'الكل';
+    var list = f === 'الكل' ? don : don.filter(function (d) { return d.status === f; });
+    var c = by(don, function (d) { return d.status; });
+    return head('التبرعات', 'كل التبرعات الواردة وحالة كل قطعة', btn('تصدير', 'ghost', 'down', 'data-act="export" data-what="donations"')) +
+      kpis([['كل التبرعات', fmt(don.length), '', 'gift'], ['قيد المراجعة', fmt(c['قيد المراجعة'] || 0), 'تحتاج قراراً', 'clock'], ['في المخزون', fmt(c['في المخزون'] || 0), 'جاهزة', 'box'], ['تم التسليم', fmt(c['تم التسليم'] || 0), 'وصلت لأسر', 'truck']]) +
+      card('كل التبرعات', '<div style="margin-bottom:12px">' + tabsF(tabs, f, 'donations') + '</div>' + (list.length ? table(DH, donationRows(list, pm), list.map(function (d) { return '#/donation/' + d.id; })) + pager(list.length, don.length) : empty('لا توجد تبرعات في هذه الحالة')));
+  };
+
+  var STEPS = ['قيد المراجعة', 'تم الاستلام', 'في المخزون', 'محجوزة', 'تم التسليم'];
+  var NEXT = { 'قيد المراجعة': 'في المخزون', 'تم الاستلام': 'في المخزون', 'في المخزون': 'محجوزة', 'محجوزة': 'تم التسليم' };
+  S.donation = async function () {
+    var d = await one('donations', state.arg);
+    if (!d) return head('تفاصيل التبرع', '', '') + empty('لم يتم العثور على التبرع');
+    var r = await Promise.all([safeSel('donation_items', { eq: [['donation_id', d.id]] }), safeSel('donation_photos', { eq: [['donation_id', d.id]] }), d.donor_id || d.user_id ? one('profiles', d.donor_id || d.user_id).catch(function () { return null; }) : null]);
+    var items = r[0], photos = r[1], donor = r[2] || {};
+    var idx = STEPS.indexOf(d.status), rej = d.status === 'مرفوض' || d.status === 'مرفوضة';
+    var tl = '<div class="timeline">' + STEPS.map(function (s, i) {
+      var cls = rej ? '' : (i < idx ? 'done' : (i === idx ? 'now' : ''));
+      var when = i === 0 ? day(d.created_at) : (i === idx && d.verified_at ? day(d.verified_at) : '');
+      return '<div class="tl-item ' + cls + '"><span class="tl-dot">' + (cls === 'done' ? ic('check', 11, 2.4) : '') + '</span><div><div class="tl-t">' + s + '</div><div class="tl-s">' + when + '</div></div></div>';
+    }).join('') + (rej ? '<div class="tl-item now"><span class="tl-dot" style="background:var(--red)"></span><div><div class="tl-t">مرفوض</div></div></div>' : '') + '</div>';
+    var itemsHtml = items.length ? '<div class="items-grid">' + items.map(function (it, i) { return '<div class="item-tile"><div class="ph" style="background:' + tints[i % 6] + '">' + ic('hanger', 26, 1.5) + '</div><div class="b"><span class="nm">' + esc(it.item_name || it.name || it.category || it.type || 'قطعة') + '</span><span class="q num">× ' + esc(it.quantity || it.qty || 1) + '</span></div></div>'; }).join('') + '</div>' : '<div class="page-sub">' + fmt(dpieces(d)) + ' قطعة · ' + esc(dcat(d)) + '</div>';
+    var pics = photos.map(function (p) { return p.photo_url || p.url || p.image_url; }).concat([d.image_url]).filter(function (u) { return u && /^https?:/.test(u); });
+    var picHtml = pics.length ? card('الصور', '<div class="items-grid">' + pics.map(function (u) { return '<img src="' + esc(u) + '" alt="" style="width:100%;height:110px;object-fit:cover;border-radius:12px">'; }).join('') + '</div>') : '';
+    var nm = d.donor_name || pname(donor) || 'متبرع';
+    var info = '<section class="card profile-card"><div class="profile-top"><span class="av">' + esc(nm.charAt(0)) + '</span><div><div class="strong">' + esc(nm) + '</div><div class="tiny muted">' + esc(donor.email || '') + '</div></div></div>' +
+      '<div class="info-list"><div class="row"><span class="k">الهاتف</span><span class="v num" dir="ltr">' + esc(d.phone || donor.phone || '—') + '</span></div><div class="row"><span class="k">العنوان</span><span class="v">' + esc(d.address || '—') + '</span></div><div class="row"><span class="k">التسليم</span><span class="v">' + esc(d.pickup_mode || '—') + '</span></div><div class="row"><span class="k">الموعد</span><span class="v">' + day(d.pickup_date) + '</span></div><div class="row"><span class="k">الحملة</span><span class="v">' + esc(d.campaign_name || '—') + '</span></div></div></section>';
+    var notes = (d.condition_description || d.employee_notes) ? card('ملاحظات', '<div class="page-sub" style="color:var(--ink-2)">' + esc([d.condition_description, d.employee_notes].filter(Boolean).join(' · ')) + '</div>') : '';
+    var acts = '';
+    if (!rej && d.status !== 'تم التسليم') {
+      acts = (d.status === 'قيد المراجعة' || d.status === 'تم الاستلام' ? btn('رفض', 'ghost', 'x', 'data-act="don-status" data-id="' + d.id + '" data-status="مرفوض"') : '') + btn(d.status === 'قيد المراجعة' || d.status === 'تم الاستلام' ? 'قبول وإضافة للمخزون' : 'نقل إلى: ' + NEXT[d.status], 'primary', 'check', 'data-act="don-status" data-id="' + d.id + '" data-status="' + (NEXT[d.status] || '') + '"');
+    }
+    return head('تبرع ' + dcode(d), esc(dcat(d)) + ' · ' + day(d.created_at), acts) +
+      '<div class="detail-grid"><div class="side-col">' + info + '</div><div class="side-col">' + card('رحلة التبرع', tl) + card('القطع في التبرع', itemsHtml, fmt(dpieces(d)) + ' قطعة') + picHtml + notes + '</div></div>';
+  };
+
+  var AGES = ['0-2', '3-5', '6-8', '9-12', '13-16'];
+  S.inventory = async function () {
+    var r = await Promise.all([sel('inventory', { order: 'updated_at' }), sel('centers')]);
+    var inv = r[0], cm = {}; r[1].forEach(function (c) { cm[c.id] = c.name; });
+    var total = inv.reduce(function (a, x) { return a + Number(x.quantity || 0); }, 0);
+    var lowL = inv.filter(function (x) { return Number(x.quantity) < Number(x.min_quantity || LOW); });
+    var cats = {}; inv.forEach(function (x) { cats[x.category || 'أخرى'] = (cats[x.category || 'أخرى'] || 0) + Number(x.quantity || 0); });
+    var ck = Object.keys(cats).sort(function (a, b) { return cats[b] - cats[a]; }), mx = Math.max.apply(null, ck.map(function (k) { return cats[k]; }).concat([1]));
+    var cc = ck.length ? '<div class="cats">' + ck.slice(0, 5).map(function (k, i) { return '<div class="cat"><div class="thumb" style="background:' + tints[i] + '">' + ic('hanger', 30, 1.4) + '<span class="cnt num">' + fmt(cats[k]) + '</span></div><div class="body"><div class="nm">' + esc(k) + '</div><div class="sub">متاح</div><div class="track"><i style="width:' + Math.round(cats[k] * 100 / mx) + '%"></i></div></div></div>'; }).join('') + '</div>' : empty('لا توجد أصناف في المخزون', 'أضف أول صنف من الزر أعلاه');
+    var shades = ['#F4EFE5', '#E7DCC4', '#D3C09A', '#B79B6E', '#896B42'];
+    var subs = {}; inv.forEach(function (x) { var s = x.subcategory || x.category || '—'; subs[s] = subs[s] || {}; subs[s][x.age_group] = (subs[s][x.age_group] || 0) + Number(x.quantity || 0); });
+    var sk = Object.keys(subs), hmax = Math.max.apply(null, [1].concat(sk.map(function (s) { return Math.max.apply(null, AGES.map(function (a) { return subs[s][a] || 0; })); })));
+    var heat = sk.length ? '<table class="hm"><thead><tr><th></th>' + AGES.map(function (a) { return '<th>' + a + ' سنة</th>'; }).join('') + '</tr></thead><tbody>' + sk.map(function (s) {
+      return '<tr><td class="lab">' + esc(s) + '</td>' + AGES.map(function (a) { var v = subs[s][a] || 0, k = v ? Math.min(4, Math.floor(v * 5 / (hmax + 1))) : 0; return '<td class="num" style="background:' + shades[k] + ';color:' + (k >= 3 ? '#fff' : '#33403A') + '">' + fmt(v) + '</td>'; }).join('') + '</tr>';
+    }).join('') + '</tbody></table>' : empty('لا توجد بيانات');
+    var lowT = lowL.length ? table(['الصنف', 'المتاح', 'الحد الأدنى'], lowL.map(function (x) { return [esc((x.subcategory || x.category) + ' ' + (x.age_group || '')), '<span class="pill pill-' + (Number(x.quantity) < 10 ? 'red' : 'warn') + ' num">' + fmt(x.quantity) + '</span>', '<span class="num">' + fmt(x.min_quantity || LOW) + '</span>']; })) : '<div class="page-sub">كل الأصناف فوق الحد الأدنى.</div>';
+    var all = inv.length ? table(['الصنف', 'الفئة', 'العمر', 'المركز', 'الكمية', ''], inv.map(function (x) { return [esc(x.subcategory || '—'), esc(x.category || '—'), esc(x.age_group || '—'), esc(cm[x.center_id] || '—'), '<b class="num">' + fmt(x.quantity) + '</b>', '<button class="btn btn-sm btn-ghost" data-act="inv-edit" data-id="' + x.id + '">تعديل</button>']; })) : empty('المخزون فارغ');
+    return head('المخزون', 'الكميات المتاحة حسب الفئة والعمر', btn('تصدير', 'ghost', 'down', 'data-act="export" data-what="inventory"') + btn('إضافة / تعديل صنف', 'primary', 'plus', 'data-act="inv-add"')) +
+      kpis([['إجمالي القطع', fmt(total), 'في كل المراكز', 'box'], ['عدد الأصناف', fmt(inv.length), '', 'list'], ['منخفضة المخزون', fmt(lowL.length), 'أصناف تحتاج توريد', 'alert', lowL.length ? 'dn' : ''], ['مراكز', fmt(r[1].length), '', 'pin']]) +
+      card('الفئات', cc) + '<div style="height:14px"></div><div class="split">' + card('خريطة المخزون حسب العمر', heat, 'عدد القطع') + card('أصناف منخفضة', lowT) + '</div><div style="height:14px"></div>' + card('كل الأصناف', all);
+  };
+
+  S.families = async function () {
+    var fam = await sel('families', { order: 'created_at' });
+    var f = state.f.families || 'الكل';
+    var list = f === 'الكل' ? fam : fam.filter(function (x) { return x.status === f; });
+    var c = by(fam, function (x) { return x.status; });
+    return head('الأسر', 'الأسر المسجلة وحالة التوثيق', btn('تصدير', 'ghost', 'down', 'data-act="export" data-what="families"') + btn('إضافة أسرة', 'primary', 'plus', 'data-act="fam-add"')) +
+      kpis([['أسر مسجلة', fmt(fam.length), '', 'heart'], ['موثّقة', fmt(c['موثّقة'] || 0), '', 'shield'], ['قيد التحقق', fmt(c['قيد التحقق'] || 0), 'تحتاج مراجعة', 'clock'], ['أفراد', fmt(fam.reduce(function (a, x) { return a + Number(x.members_count || 0); }, 0)), 'إجمالي', 'users']]) +
+      card('كل الأسر', '<div style="margin-bottom:12px">' + tabsF(['الكل', 'موثّقة', 'قيد التحقق', 'مرفوضة'], f, 'families') + '</div>' + (list.length ? table(['الأسرة', 'المنطقة', 'الأفراد', 'الحالة', 'تاريخ التسجيل'], list.map(function (x) { return ['<div class="cell-main">' + av(x.head_name || 'أ') + '<div><div class="t">' + esc(x.head_name || 'أسرة') + '</div><div class="s num">' + esc(x.code || String(x.id).slice(0, 4).toUpperCase()) + '</div></div></div>', esc(x.area || '—'), '<span class="num">' + fmt(x.members_count) + '</span>', pill(x.status), '<span class="muted tiny">' + day(x.created_at) + '</span>']; }), list.map(function (x) { return '#/family/' + x.id; })) + pager(list.length, fam.length) : empty('لا توجد أسر مسجلة', 'أضف أسرة من الزر أعلاه')));
+  };
+
+  var CHECKS = [['doc_id', 'صورة بطاقة الهوية'], ['doc_residence', 'إثبات السكن'], ['doc_birth', 'شهادات ميلاد الأطفال'], ['social_research', 'بحث اجتماعي'], ['field_visit', 'زيارة ميدانية']];
+  S.family = async function () {
+    var x = await one('families', state.arg);
+    if (!x) return head('ملف الأسرة', '', '') + empty('لم يتم العثور على الأسرة');
+    var kids = await safeSel('family_children', { eq: [['family_id', x.id]] });
+    var done = CHECKS.filter(function (c) { return x[c[0]]; }).length;
+    var kc = kids.length ? '<div class="kids">' + kids.map(function (k) { return '<div class="kid"><div class="hd">' + av(k.name || 'ط') + '<div><div class="t strong">' + esc(k.name) + '</div><div class="tiny muted">' + esc(k.age_years) + ' سنة</div></div></div><div class="kv"><span>الجنس</span><b>' + esc(k.gender || '—') + '</b></div><div class="kv"><span>المقاس</span><b>' + esc(k.size_label || '—') + '</b></div></div>'; }).join('') + '</div>' : '<div class="page-sub">لا يوجد أطفال مسجلون.</div>';
+    var cl = '<div class="checklist">' + CHECKS.map(function (c) { return '<div class="check' + (x[c[0]] ? ' done' : '') + '" data-act="fam-check" data-id="' + x.id + '" data-field="' + c[0] + '" data-val="' + (x[c[0]] ? '0' : '1') + '" style="cursor:pointer"><span class="bx">' + (x[c[0]] ? ic('check', 10, 3) : '') + '</span>' + c[1] + '</div>'; }).join('') + '</div>';
+    var acts = x.status === 'موثّقة' ? '' : btn('رفض', 'ghost', 'x', 'data-act="fam-status" data-id="' + x.id + '" data-status="مرفوضة"') + btn('توثيق الأسرة', 'primary', 'shield', 'data-act="fam-status" data-id="' + x.id + '" data-status="موثّقة"');
+    return head(esc(x.head_name || 'أسرة'), esc((x.code || '') + ' · ' + (x.area || '')), acts) +
+      '<div class="detail-grid"><div class="side-col"><section class="card profile-card"><div class="profile-top"><span class="av">' + esc((x.head_name || 'أ').charAt(0)) + '</span><div><div class="strong">' + esc(x.head_name) + '</div><div class="tiny muted">ربّ/ة الأسرة</div></div></div>' +
+      '<div class="profile-stats"><div><div class="v num">' + fmt(x.members_count) + '</div><div class="l">أفراد</div></div><div><div class="v num">' + kids.length + '</div><div class="l">أطفال</div></div><div><div class="v num">' + done + '/5</div><div class="l">توثيق</div></div></div>' +
+      '<div class="info-list"><div class="row"><span class="k">الهاتف</span><span class="v num" dir="ltr">' + esc(x.phone || '—') + '</span></div><div class="row"><span class="k">العنوان</span><span class="v">' + esc(x.address || x.area || '—') + '</span></div><div class="row"><span class="k">الحالة</span>' + pill(x.status) + '</div></div></section>' +
+      '<div class="privacy-card"><h4>' + ic('shield', 14) + 'خصوصية الأسرة</h4><p>بيانات الأسرة لا تظهر للمتبرعين. تُستخدم فقط للتوثيق وتحديد المقاسات.</p></div></div>' +
+      '<div class="side-col">' + card('الأطفال', kc, kids.length + ' أطفال') + card('قائمة التوثيق', cl, done + ' من 5') + '</div></div>';
+  };
+
+  S.staff = async function () {
+    var r = await Promise.all([sel('profiles'), sel('centers')]);
+    var cm = {}; r[1].forEach(function (c) { cm[c.id] = c.name; });
+    var st = r[0].filter(function (p) { return p.role === 'employee' || p.role === 'admin' || p.role === 'super_admin'; });
+    var f = state.f.staff || 'الكل', map = { 'مشرفون': ['admin', 'super_admin'], 'موظفون': ['employee'] };
+    var list = f === 'الكل' ? st : st.filter(function (p) { return map[f].indexOf(p.role) > -1; });
+    return head('الموظفون', 'فريق المراكز والمخازن', btn('تصدير', 'ghost', 'down', 'data-act="export" data-what="staff"') + btn('إضافة موظف', 'primary', 'plus', 'data-act="role-add" data-title="إضافة موظف" data-role="employee"')) +
+      kpis([['كل الفريق', fmt(st.length), '', 'id'], ['نشطون', fmt(st.filter(function (p) { return p.is_active !== false; }).length), '', 'check'], ['موظفون', fmt(st.filter(function (p) { return p.role === 'employee'; }).length), '', 'box'], ['مشرفون', fmt(st.filter(function (p) { return p.role !== 'employee'; }).length), '', 'shield']]) +
+      card('قائمة الفريق', '<div style="margin-bottom:12px">' + tabsF(['الكل', 'مشرفون', 'موظفون'], f, 'staff') + '</div>' + (list.length ? table(['الاسم', 'الدور', 'المركز', 'الحالة', 'الهاتف', ''], list.map(function (p) { var nm = pname(p) || '—'; return ['<div class="cell-main">' + av(nm, 1) + '<div><div class="t">' + esc(nm) + '</div><div class="s" dir="ltr">' + esc(p.email || '') + '</div></div></div>', esc(ROLE_AR[p.role] || p.role), esc(cm[p.center_id] || '—'), pill(p.is_active === false ? 'موقوف' : 'نشط'), '<span class="num" dir="ltr">' + esc(p.phone || '—') + '</span>', state.role === 'super_admin' && p.id !== state.uid ? '<button class="btn btn-sm btn-ghost" data-act="toggle-active" data-id="' + p.id + '" data-val="' + (p.is_active === false ? '1' : '0') + '">' + (p.is_active === false ? 'تفعيل' : 'إيقاف') + '</button>' : ''];
+      })) + pager(list.length, st.length) : empty('لا يوجد أعضاء فريق')));
+  };
+
+  S.centers = async function () {
+    var r = await Promise.all([sel('centers', { order: 'created_at' }), sel('inventory'), sel('profiles')]);
+    var cen = r[0], inv = r[1], pr = r[2];
+    var cards = cen.length ? '<div class="centers">' + cen.map(function (c) {
+      var q = inv.filter(function (x) { return x.center_id === c.id; }).reduce(function (a, x) { return a + Number(x.quantity || 0); }, 0);
+      var staff = pr.filter(function (p) { return p.center_id === c.id; }).length;
+      var cap = Number(c.capacity || 0), pc = cap ? Math.min(100, Math.round(q * 100 / cap)) : 0, k = pc > 85 ? 'red' : pc > 70 ? 'warn' : '';
+      return '<div class="center"><div class="hd">' + av(c.name, 1) + '<span class="nm">' + esc(c.name) + '</span>' + (c.active === false ? '<span class="pill pill-mut">موقوف</span>' : (pc > 85 ? '<span class="pill pill-red">شبه ممتلئ</span>' : '<span class="pill pill-ok">متاح</span>')) + '</div>' +
+        '<div class="st"><div><div class="v num">' + fmt(q) + '</div><div class="l">قطعة</div></div><div><div class="v num">' + staff + '</div><div class="l">موظفين</div></div><div><div class="v num">' + fmt(cap) + '</div><div class="l">السعة</div></div></div>' +
+        '<div class="cap"><span>الإشغال</span><b class="num">' + pc + '%</b></div><div class="track"><i class="' + k + '" style="width:' + pc + '%"></i></div><div class="tiny muted" style="margin-top:9px">' + esc(c.area || c.address || '') + '</div></div>';
+    }).join('') + '</div>' : empty('لا توجد مراكز', 'أضف أول مركز من الزر أعلاه');
+    return head('المراكز', 'مراكز الاستلام والتوزيع', btn('إضافة مركز', 'primary', 'plus', 'data-act="center-add"')) +
+      kpis([['مراكز', fmt(cen.length), '', 'pin'], ['نشطة', fmt(cen.filter(function (c) { return c.active !== false; }).length), '', 'check'], ['إجمالي القطع', fmt(inv.reduce(function (a, x) { return a + Number(x.quantity || 0); }, 0)), '', 'box'], ['السعة الكلية', fmt(cen.reduce(function (a, c) { return a + Number(c.capacity || 0); }, 0)), '', 'list']]) + cards;
+  };
+
+  S.supervisors = async function () {
+    var r = await Promise.all([sel('profiles'), sel('centers')]);
+    var cm = {}; r[1].forEach(function (c) { cm[c.id] = c.name; });
+    var sup = r[0].filter(function (p) { return p.role === 'admin' || p.role === 'super_admin'; });
+    return head('المشرفون', 'حسابات المشرفين وصلاحياتهم', btn('إضافة مشرف', 'primary', 'plus', 'data-act="role-add" data-title="إضافة مشرف جديد" data-role="admin"')) +
+      kpis([['المشرفون', fmt(sup.length), '', 'shield'], ['مشرف عام', fmt(sup.filter(function (p) { return p.role === 'super_admin'; }).length), '', 'star'], ['مسؤولو مخازن', fmt(sup.filter(function (p) { return p.role === 'admin'; }).length), '', 'box'], ['موقوفون', fmt(sup.filter(function (p) { return p.is_active === false; }).length), '', 'x']]) +
+      card('كل المشرفين', sup.length ? table(['المشرف', 'البريد', 'المركز', 'الصلاحية', 'الحالة'], sup.map(function (p) { var nm = pname(p) || '—'; return ['<div class="cell-main">' + av(nm, 1) + '<div class="t">' + esc(nm) + '</div></div>', '<span dir="ltr">' + esc(p.email || '—') + '</span>', esc(cm[p.center_id] || 'كل المراكز'), p.role === 'super_admin' ? '<span class="pill pill-gold">مشرف عام</span>' : '<span class="pill pill-info">مسؤول مخزن</span>', pill(p.is_active === false ? 'موقوف' : 'نشط')]; })) : empty('لا يوجد مشرفون'));
+  };
+
+  S.ratings = async function () {
+    var r = await Promise.all([sel('ratings', { order: 'created_at', limit: 500 }), sel('centers')]);
+    var rt = r[0], cm = {}; r[1].forEach(function (c) { cm[c.id] = c.name; });
+    var avg = rt.length ? (rt.reduce(function (a, x) { return a + Number(x.stars || 0); }, 0) / rt.length) : 0;
+    var dist = [5, 4, 3, 2, 1].map(function (s) { var n = rt.filter(function (x) { return Number(x.stars) === s; }).length; return [s, rt.length ? Math.round(n * 100 / rt.length) : 0]; });
+    var star = function (n) { return '★'.repeat(n) + '☆'.repeat(5 - n); };
+    var rb = '<div class="rating-box"><div class="big num">' + (rt.length ? avg.toFixed(1) : '—') + '</div><div class="stars">' + star(Math.round(avg)) + '</div><div class="cnt">من ' + fmt(rt.length) + ' تقييم</div>' + dist.map(function (x) { return '<div class="rrow"><span class="num">' + x[0] + '★</span><span class="bar"><i style="width:' + x[1] + '%"></i></span><span class="n num">' + x[1] + '%</span></div>'; }).join('') + '</div>';
+    var f = state.f.ratings || 'الكل', list = f === 'منخفضة' ? rt.filter(function (x) { return Number(x.stars) <= 2; }) : rt;
+    var rv = list.length ? list.slice(0, 30).map(function (x) { var low = Number(x.stars) <= 2; return '<div class="review' + (low ? ' flag' : '') + '"><div class="hd">' + av('م') + '<span class="nm">' + esc(cm[x.center_id] || 'تقييم') + '</span><span class="stars">' + star(Number(x.stars)) + '</span></div>' + (x.comment ? '<p>' + esc(x.comment) + '</p>' : '') + '<div class="meta"><span>' + day(x.created_at) + '</span>' + (low ? '<span class="pill pill-red">يحتاج متابعة</span>' : '') + '</div></div>'; }).join('') : empty('لا توجد تقييمات بعد');
+    return head('التقييمات', 'آراء المتبرعين والأسر عن التجربة', btn('تصدير', 'ghost', 'down', 'data-act="export" data-what="ratings"')) +
+      '<div class="split split-rate"><div>' + rb + '</div>' + card('أحدث التقييمات', '<div style="margin-bottom:6px">' + tabsF(['الكل', 'منخفضة'], f, 'ratings') + '</div>' + rv) + '</div>';
+  };
+
+  S.reports = async function () {
+    var don = await sel('donations', { order: 'created_at', limit: 1000 });
+    var parts = catParts(don), pieces = don.reduce(function (a, d) { return a + dpieces(d); }, 0);
+    var rows = [['donations', 'تقرير التبرعات', 'كل التبرعات وحالتها'], ['inventory', 'حركة المخزون', 'الكميات الحالية لكل صنف'], ['families', 'الأسر المسجلة', 'الأسر وحالة التوثيق'], ['shipments', 'الشحنات', 'كل الشحنات الصادرة'], ['ratings', 'تقييمات الخدمة', 'كل التقييمات'], ['staff', 'الفريق', 'الموظفون والمشرفون']];
+    return head('التقارير', 'تصدير بيانات المنصة بصيغة CSV يفتح في Excel', '') +
+      '<div class="split">' + card('تقارير جاهزة', rows.map(function (r) { return '<div class="report-row"><span class="ic">' + ic('doc', 13) + '</span><div><div class="t">' + r[1] + '</div><div class="s">' + r[2] + '</div></div><div class="btns"><button class="btn btn-sm btn-ghost xl" data-act="export" data-what="' + r[0] + '">تصدير CSV</button></div></div>'; }).join('')) +
+      card('ملخص التبرعات', don.length ? '<div style="display:flex;gap:18px;align-items:center;justify-content:center;flex-wrap:wrap">' + donut(parts, 150, pieces, 'قطعة') + legend(parts) + '</div>' : empty('لا توجد بيانات')) + '</div>' +
+      '<div style="height:14px"></div>' + card('التبرعات على مدار 12 شهر', monthBars(don));
+  };
+
+  S.needs = async function () {
+    var nd = await sel('needs_requests', { order: 'created_at' });
+    var f = state.f.needs || 'الكل', list = f === 'الكل' ? nd : nd.filter(function (n) { return n.status === f; });
+    var open = nd.filter(function (n) { return n.status === 'مفتوح'; });
+    return head('طلبات الاحتياجات', 'طلبات الجمعيات والمراكز', btn('طلب جديد', 'ghost', 'plus', 'data-act="need-add"') + btn('شحنة جديدة', 'primary', 'truck', 'data-go="new-shipment"')) +
+      kpis([['طلبات مفتوحة', fmt(open.length), 'تحتاج شحنة', 'list', open.length ? 'dn' : ''], ['تمت تلبيتها', fmt(nd.filter(function (n) { return n.status === 'تمت التلبية'; }).length), '', 'check', 'up'], ['قطع مطلوبة', fmt(open.reduce(function (a, n) { return a + Number(n.quantity || 0); }, 0)), '', 'box'], ['إجمالي الطلبات', fmt(nd.length), '', 'gift']]) +
+      card('كل الطلبات', '<div style="margin-bottom:12px">' + tabsF(['الكل', 'مفتوح', 'تمت التلبية'], f, 'needs') + '</div>' + (list.length ? table(['الطلب', 'الجهة', 'المطلوب', 'الكمية', 'الموعد', 'الحالة', ''], list.map(function (n) { return ['<span class="num strong">' + esc(n.code || String(n.id).slice(0, 4).toUpperCase()) + '</span>', esc(n.org_name), esc(n.item_desc || '—'), '<span class="num">' + fmt(n.quantity) + '</span>', '<span class="num">' + day(n.due_date) + '</span>', pill(n.status), n.status === 'مفتوح' ? '<button class="btn btn-sm btn-primary" data-go="new-shipment/' + n.id + '">تجهيز شحنة</button>' : '']; })) : empty('لا توجد طلبات احتياج', 'أضف طلباً من الزر أعلاه')));
+  };
+
+  var picks = {};
+  S['new-shipment'] = async function () {
+    var r = await Promise.all([sel('inventory'), sel('needs_requests'), sel('centers')]);
+    var inv = r[0].filter(function (x) { return Number(x.quantity) > 0; }), nd = r[1].filter(function (n) { return n.status === 'مفتوح'; });
+    var need = state.arg ? r[1].filter(function (n) { return n.id === state.arg; })[0] : null;
+    picks = {};
+    var groups = {}; inv.forEach(function (x) { var g = x.age_group || 'بدون عمر'; (groups[g] = groups[g] || []).push(x); });
+    var gk = Object.keys(groups);
+    var blocks = gk.length ? gk.map(function (g) {
+      return '<div class="age-block"><div class="hd"><h4>' + esc(g) + (g.indexOf('-') > -1 ? ' سنة' : '') + '</h4><span class="s">اختر الأصناف والكميات</span></div>' + groups[g].map(function (x, i) {
+        return '<div class="pick-row" data-pick="' + x.id + '"><span class="ph" style="background:' + tints[i % 6] + '">' + ic('hanger', 18, 1.5) + '</span><div><div class="nm">' + esc(x.subcategory || x.category) + '</div><div class="s">' + fmt(x.quantity) + ' متاح</div></div><input class="input pick-qty" type="number" min="1" max="' + x.quantity + '" placeholder="الكمية" style="width:84px;margin-inline-start:auto" data-qty="' + x.id + '"></div>';
+      }).join('') + '</div>';
+    }).join('') : empty('لا يوجد مخزون متاح للشحن', 'أضف أصنافاً من شاشة المخزون أولاً');
+    var form = card('تفاصيل التسليم', fld('sh-org', 'الجهة المستلمة', 'text', 'اسم الجهة', need ? need.org_name : '') + sfld('sh-need', 'طلب الاحتياج', [['', 'بدون طلب']].concat(nd.map(function (n) { return [n.id, n.org_name + ' · ' + (n.item_desc || '')]; })), state.arg || '') +
+      '<div class="two">' + fld('sh-date', 'موعد التسليم', 'date', '', need && need.due_date ? need.due_date : '') + sfld('sh-slot', 'الوقت', ['10 ص', '1 م', '4 م']) + '</div>' + fld('sh-driver', 'المندوب', 'text', 'اسم المندوب') + sfld('sh-center', 'المركز', [['', 'بدون مركز']].concat(r[2].map(function (c) { return [c.id, c.name]; }))));
+    return head('شحنة جديدة', need ? 'لطلب ' + esc(need.org_name) : 'جهّز شحنة من المخزون', btn('حفظ كمسودة', 'ghost', '', 'data-act="ship-save" data-status="مسودة"') + btn('تأكيد الشحنة', 'primary', 'truck', 'data-act="ship-save" data-status="جاهزة للشحن"')) +
+      '<div class="ship-grid"><div>' + blocks + '</div><div class="side-col">' + form + '<div class="dark-card"><div class="row"><span>الأصناف</span><b class="num" id="sum-items">0</b></div><div class="row"><span>إجمالي القطع</span><b class="num" id="sum-pcs">0</b></div></div></div></div>';
+  };
+
+  S.shipments = async function () {
+    var sh = await sel('shipments', { order: 'created_at' });
+    var f = state.f.shipments || 'الكل', list = f === 'الكل' ? sh : sh.filter(function (x) { return x.status === f; });
+    var c = by(sh, function (x) { return x.status; }), NX = { 'مسودة': 'جاهزة للشحن', 'جاهزة للشحن': 'في الطريق', 'في الطريق': 'تم التسليم' };
+    return head('الشحنات', 'الشحنات الصادرة للجمعيات', btn('تصدير', 'ghost', 'down', 'data-act="export" data-what="shipments"') + btn('شحنة جديدة', 'primary', 'plus', 'data-go="new-shipment"')) +
+      kpis([['كل الشحنات', fmt(sh.length), '', 'truck'], ['جاهزة للشحن', fmt(c['جاهزة للشحن'] || 0), '', 'box'], ['في الطريق', fmt(c['في الطريق'] || 0), '', 'clock'], ['تم التسليم', fmt(c['تم التسليم'] || 0), '', 'check', 'up']]) +
+      card('كل الشحنات', '<div style="margin-bottom:12px">' + tabsF(['الكل', 'مسودة', 'جاهزة للشحن', 'في الطريق', 'تم التسليم'], f, 'shipments') + '</div>' + (list.length ? table(['الشحنة', 'الجهة', 'الكمية', 'الموعد', 'المندوب', 'الحالة', ''], list.map(function (x) { return ['<span class="num strong">' + esc(x.code || String(x.id).slice(0, 4).toUpperCase()) + '</span>', esc(x.org_name), '<span class="num">' + fmt(x.pieces) + '</span> قطعة', '<span class="num">' + day(x.scheduled_date) + '</span>', esc(x.driver_name || '—'), pill(x.status), NX[x.status] ? '<button class="btn btn-sm btn-ghost" data-act="ship-next" data-id="' + x.id + '" data-status="' + NX[x.status] + '">' + NX[x.status] + '</button>' : '']; })) + pager(list.length, sh.length) : empty('لا توجد شحنات')));
+  };
+
+  S.donors = async function () {
+    var r = await Promise.all([sel('donations', { order: 'created_at', limit: 1000 }), sel('profiles')]);
+    var pm = profMap(r[1]), g = {};
+    r[0].forEach(function (d) { var k = d.donor_id || d.user_id || d.donor_name || d.id; g[k] = g[k] || { k: k, n: 0, p: 0, last: d.created_at, d: d }; g[k].n++; g[k].p += dpieces(d); if (d.created_at > g[k].last) g[k].last = d.created_at; });
+    var list = Object.keys(g).map(function (k) { return g[k]; }).sort(function (a, b) { return b.p - a.p; });
+    return head('المتبرعين', 'كل من تبرع عبر كسوة', btn('تصدير', 'ghost', 'down', 'data-act="export" data-what="donors"')) +
+      kpis([['المتبرعون', fmt(list.length), '', 'users'], ['تبرعات', fmt(r[0].length), '', 'gift'], ['متكررون', fmt(list.filter(function (x) { return x.n > 1; }).length), '', 'star'], ['متوسط القطع', list.length ? (r[0].reduce(function (a, d) { return a + dpieces(d); }, 0) / (r[0].length || 1)).toFixed(1) : '0', 'لكل تبرع', 'box']]) +
+      card('قائمة المتبرعين', list.length ? table(['المتبرع', 'التبرعات', 'القطع', 'آخر تبرع'], list.map(function (x) { var nm = dname(x.d, pm); return ['<div class="cell-main">' + av(nm) + '<div class="t">' + esc(nm) + '</div></div>', '<span class="num">' + x.n + '</span>', '<span class="num">' + fmt(x.p) + '</span>', '<span class="muted tiny">' + day(x.last) + '</span>']; })) + pager(list.length, list.length) : empty('لا يوجد متبرعون بعد'));
+  };
+
+  S.beneficiaries = async function () {
+    var fam = (await sel('families', { order: 'created_at' })).filter(function (x) { return x.status === 'موثّقة'; });
+    return head('المستفيدين', 'الأسر الموثّقة المستفيدة', btn('تصدير', 'ghost', 'down', 'data-act="export" data-what="families"')) +
+      kpis([['أسر موثّقة', fmt(fam.length), '', 'heart'], ['أفراد', fmt(fam.reduce(function (a, x) { return a + Number(x.members_count || 0); }, 0)), '', 'users']]) +
+      card('الأسر المستفيدة', fam.length ? table(['الأسرة', 'المنطقة', 'الأفراد', 'تاريخ التوثيق'], fam.map(function (x) { return ['<div class="cell-main">' + av(x.head_name || 'أ') + '<div class="t">' + esc(x.head_name) + '</div></div>', esc(x.area || '—'), '<span class="num">' + fmt(x.members_count) + '</span>', '<span class="muted tiny">' + day(x.verified_at || x.created_at) + '</span>']; }), fam.map(function (x) { return '#/family/' + x.id; })) + pager(fam.length, fam.length) : empty('لا توجد أسر موثّقة بعد'));
+  };
+
+  S.settings = async function () {
+    return head('الإعدادات', 'حسابك', '') + card('الحساب', '<div class="info-list"><div class="row"><span class="k">الاسم</span><span class="v">' + esc(state.name) + '</span></div><div class="row"><span class="k">البريد</span><span class="v" dir="ltr">' + esc(state.email || '—') + '</span></div><div class="row"><span class="k">الصلاحية</span><span class="v">' + (state.role === 'super_admin' ? 'مشرف عام' : 'مسؤول مخزن') + '</span></div></div>');
+  };
+
+  /* ---------- actions ---------- */
+  var ACT = {};
+  ACT.filter = async function (el) { state.f[el.dataset.key] = el.dataset.val; await render(); };
+  ACT['don-status'] = async function (el) {
+    var st = el.dataset.status; if (!st) return;
+    var patch = { status: st };
+    if (st === 'في المخزون' || st === 'مرفوض') { patch.verified_by = state.uid; patch.verified_at = new Date().toISOString(); }
+    await mut(sb.from('donations').update(patch).eq('id', el.dataset.id)); toast('تم تحديث الحالة'); await render();
+  };
+  ACT['fam-check'] = async function (el) { var p = {}; p[el.dataset.field] = el.dataset.val === '1'; await mut(sb.from('families').update(p).eq('id', el.dataset.id)); await render(); };
+  ACT['fam-status'] = async function (el) {
+    var p = { status: el.dataset.status }; if (p.status === 'موثّقة') { p.verified_by = state.uid; p.verified_at = new Date().toISOString(); }
+    await mut(sb.from('families').update(p).eq('id', el.dataset.id)); toast('تم تحديث حالة الأسرة'); await render();
+  };
+  ACT['toggle-active'] = async function (el) { await mut(sb.from('profiles').update({ is_active: el.dataset.val === '1' }).eq('id', el.dataset.id)); await render(); };
+  ACT['ship-next'] = async function (el) { await mut(sb.from('shipments').update({ status: el.dataset.status }).eq('id', el.dataset.id)); toast('تم تحديث الشحنة'); await render(); };
+  ACT.export = async function (el) {
+    var w = el.dataset.what, pr = await safeSel('profiles'), pm = profMap(pr);
+    if (w === 'donations') { var d = await sel('donations', { order: 'created_at' }); csv('kiswah-donations', ['الكود', 'المتبرع', 'الفئة', 'القطع', 'طريقة التسليم', 'الحالة', 'التاريخ'], d.map(function (x) { return [dcode(x), dname(x, pm), dcat(x), dpieces(x), x.pickup_mode, x.status, x.created_at]; })); }
+    else if (w === 'inventory') { var i = await sel('inventory'); csv('kiswah-inventory', ['الفئة', 'الصنف', 'العمر', 'الكمية', 'الحد الأدنى'], i.map(function (x) { return [x.category, x.subcategory, x.age_group, x.quantity, x.min_quantity]; })); }
+    else if (w === 'families') { var f = await sel('families'); csv('kiswah-families', ['الأسرة', 'المنطقة', 'الأفراد', 'الحالة'], f.map(function (x) { return [x.head_name, x.area, x.members_count, x.status]; })); }
+    else if (w === 'shipments') { var s = await sel('shipments'); csv('kiswah-shipments', ['الجهة', 'القطع', 'الموعد', 'المندوب', 'الحالة'], s.map(function (x) { return [x.org_name, x.pieces, x.scheduled_date, x.driver_name, x.status]; })); }
+    else if (w === 'ratings') { var r = await sel('ratings'); csv('kiswah-ratings', ['النجوم', 'التعليق', 'التاريخ'], r.map(function (x) { return [x.stars, x.comment, x.created_at]; })); }
+    else if (w === 'staff') { csv('kiswah-staff', ['الاسم', 'البريد', 'الدور'], pr.filter(function (p) { return p.role !== 'donor'; }).map(function (p) { return [pname(p), p.email, ROLE_AR[p.role] || p.role]; })); }
+    else if (w === 'donors') { var dd = await sel('donations'); var g = {}; dd.forEach(function (x) { var n = dname(x, pm); g[n] = (g[n] || 0) + dpieces(x); }); csv('kiswah-donors', ['المتبرع', 'القطع'], Object.keys(g).map(function (k) { return [k, g[k]]; })); }
+  };
+  ACT['fam-add'] = async function () {
+    openModal('إضافة أسرة', fld('f-name', 'اسم رب/ة الأسرة', 'text', 'الاسم') + '<div class="two">' + fld('f-phone', 'الهاتف', 'tel', '+20') + fld('f-members', 'عدد الأفراد', 'number', '4') + '</div>' + fld('f-area', 'المنطقة', 'text', 'المنطقة') + fld('f-addr', 'العنوان', 'text', 'العنوان'), 'إضافة الأسرة', async function () {
+      if (!V('f-name')) throw new Error('اكتب اسم الأسرة');
+      await mut(sb.from('families').insert({ head_name: V('f-name'), phone: V('f-phone'), members_count: Number(V('f-members')) || 1, area: V('f-area'), address: V('f-addr'), status: 'قيد التحقق' }));
+    });
+  };
+  ACT['center-add'] = async function () {
+    openModal('إضافة مركز', fld('c-name', 'اسم المركز', 'text', 'مركز ...') + fld('c-area', 'المنطقة', 'text', 'المنطقة') + fld('c-cap', 'السعة (عدد القطع)', 'number', '1000'), 'إضافة المركز', async function () {
+      if (!V('c-name')) throw new Error('اكتب اسم المركز');
+      await mut(sb.from('centers').insert({ name: V('c-name'), area: V('c-area'), capacity: Number(V('c-cap')) || 0, active: true }));
+    });
+  };
+  ACT['need-add'] = async function () {
+    openModal('طلب احتياج جديد', fld('n-org', 'الجهة', 'text', 'اسم الجمعية') + fld('n-item', 'المطلوب', 'text', 'كسوة شتوية') + '<div class="two">' + fld('n-qty', 'الكمية', 'number', '50') + fld('n-due', 'الموعد', 'date') + '</div>', 'إضافة الطلب', async function () {
+      if (!V('n-org') || !V('n-item')) throw new Error('أكمل الحقول');
+      await mut(sb.from('needs_requests').insert({ org_name: V('n-org'), item_desc: V('n-item'), quantity: Number(V('n-qty')) || 0, due_date: V('n-due') || null, status: 'مفتوح' }));
+    });
+  };
+  ACT['inv-add'] = async function (el) {
+    var row = null;
+    if (el && el.dataset && el.dataset.id) row = (await safeSel('inventory')).filter(function (x) { return x.id === el.dataset.id; })[0] || null;
+    var co = await centerOpts();
+    openModal(row ? 'تعديل صنف' : 'إضافة / تعديل صنف', sfld('i-cat', 'الفئة', ['ملابس', 'أحذية', 'ألعاب', 'أدوات مدرسية', 'بطاطين', 'أخرى'], row && row.category) + fld('i-sub', 'الصنف', 'text', 'قمصان', row && row.subcategory) + '<div class="two">' + sfld('i-age', 'العمر', AGES, row && row.age_group) + sfld('i-center', 'المركز', co, row && row.center_id) + '</div><div class="two">' + fld('i-qty', 'الكمية الحالية', 'number', '0', row ? row.quantity : '') + fld('i-min', 'الحد الأدنى', 'number', '20', row ? row.min_quantity : 20) + '</div>', 'حفظ', async function () {
+      if (!V('i-sub')) throw new Error('اكتب اسم الصنف');
+      var rec = { category: V('i-cat'), subcategory: V('i-sub'), age_group: V('i-age'), center_id: V('i-center') || null, quantity: Number(V('i-qty')) || 0, min_quantity: Number(V('i-min')) || LOW, updated_at: new Date().toISOString() };
+      if (row) { await mut(sb.from('inventory').update(rec).eq('id', row.id)); return; }
+      var ex = (await safeSel('inventory')).filter(function (x) { return x.category === rec.category && x.subcategory === rec.subcategory && x.age_group === rec.age_group && (x.center_id || null) === rec.center_id; })[0];
+      if (ex) await mut(sb.from('inventory').update(rec).eq('id', ex.id)); else await mut(sb.from('inventory').insert(rec));
+    });
+  };
+  ACT['inv-edit'] = ACT['inv-add'];
+  ACT['role-add'] = async function (el) {
+    var co = await centerOpts('كل المراكز');
+    openModal(el.dataset.title, '<p class="page-sub" style="margin-bottom:12px">يجب أن يكون الحساب مسجّلاً في التطبيق أولاً. اكتب بريده لتحديد صلاحيته.</p>' + fld('r-email', 'البريد الإلكتروني', 'email', 'name@kiswah.org') + '<div class="two">' + sfld('r-role', 'الصلاحية', [['employee', 'موظف'], ['admin', 'مسؤول مخزن'], ['super_admin', 'مشرف عام']], el.dataset.role) + sfld('r-center', 'المركز', co) + '</div>', 'حفظ الصلاحية', async function () {
+      if (!V('r-email')) throw new Error('اكتب البريد الإلكتروني');
+      await mut(sb.rpc('set_user_role', { p_email: V('r-email'), p_role: V('r-role'), p_center: V('r-center') || null })); toast('تم تحديث الصلاحية');
+    });
+  };
+  ACT['ship-save'] = async function (el) {
+    var sel_ = document.querySelectorAll('.pick-qty'), items = [];
+    sel_.forEach(function (i) { var q = Number(i.value); if (q > 0) items.push({ id: i.dataset.qty, q: q, max: Number(i.max) }); });
+    if (!V('sh-org')) { toast('اكتب الجهة المستلمة'); return; }
+    if (!items.length) { toast('اختر صنفاً واحداً على الأقل'); return; }
+    if (items.some(function (i) { return i.q > i.max; })) { toast('الكمية أكبر من المتاح'); return; }
+    var status = el.dataset.status, inv = await sel('inventory'), im = {}; inv.forEach(function (x) { im[x.id] = x; });
+    var total = items.reduce(function (a, i) { return a + i.q; }, 0);
+    var row = await mut(sb.from('shipments').insert({ org_name: V('sh-org'), need_id: V('sh-need') || null, pieces: total, scheduled_date: V('sh-date') || null, time_slot: V('sh-slot'), driver_name: V('sh-driver'), center_id: V('sh-center') || null, status: status, created_by: state.uid }).select().single());
+    await mut(sb.from('shipment_items').insert(items.map(function (i) { return { shipment_id: row.id, inventory_id: i.id, label: (im[i.id].subcategory || im[i.id].category) + ' ' + (im[i.id].age_group || ''), quantity: i.q }; })));
+    if (status !== 'مسودة') { for (var k = 0; k < items.length; k++) { await mut(sb.from('inventory').update({ quantity: Number(im[items[k].id].quantity) - items[k].q, updated_at: new Date().toISOString() }).eq('id', items[k].id)); } }
+    if (V('sh-need') && status !== 'مسودة') await mut(sb.from('needs_requests').update({ status: 'تمت التلبية' }).eq('id', V('sh-need')));
+    toast(status === 'مسودة' ? 'تم حفظ المسودة' : 'تم تأكيد الشحنة وخصم الكميات'); go('shipments');
+  };
 
   /* ---------- router ---------- */
   function allowed(s) {
-    var base = PARENT[s] || s;
     if (s === 'settings') return true;
-    return NAV[state.role].some(function (g) { return g[1].some(function (i) { return i[0] === base || i[0] === s; }); }) || (s==='new-shipment' && state.role==='admin');
+    var base = PARENT[s] || s;
+    return NAV[state.role].some(function (g) { return g[1].some(function (i) { return i[0] === base || i[0] === s; }); });
   }
-  function render() {
-    if (!allowed(state.screen)) state.screen = 'home';
+  var renderSeq = 0;
+  async function render() {
+    var my = ++renderSeq;
+    if (!S[state.screen] || !allowed(state.screen)) state.screen = 'home';
     shell();
-    var LIVE_SCREENS = { donations:1, settings:1 };
-    var note = (state.live && !LIVE_SCREENS[state.screen]) ? '<div class="warn-box" style="margin:0 0 14px;background:var(--warn-bg);border-color:#EBDFCB;color:#7A5A22">' + ic('alert',14) + '<span>' + (state.screen === 'home' ? 'جدول أحدث التبرعات حقيقي. باقي الأرقام والرسوم تجريبية حتى تُنشأ جداولها.' : 'هذه الشاشة تعرض بيانات تجريبية. الجدول الخاص بها لم يُنشأ في قاعدة البيانات بعد.') + '</span></div>' : '';
-    document.getElementById('page').innerHTML = note + S[state.screen]();
-    document.getElementById('app').classList.remove('drawer-open');
-    document.getElementById('sidebar').classList.remove('open');
+    var page = document.getElementById('page');
+    document.getElementById('app').classList.remove('drawer-open'); document.getElementById('sidebar').classList.remove('open');
+    page.innerHTML = '<div class="page-sub" style="padding:40px;text-align:center">جاري تحميل البيانات...</div>';
+    state.missing = false;
+    var html;
+    try { html = await S[state.screen](); }
+    catch (e) { html = '<div class="card card-pad" style="max-width:520px;margin:30px auto;text-align:center"><h3 style="font-size:16px;font-weight:800;margin-bottom:6px">تعذر تحميل البيانات</h3><p class="page-sub">' + esc(e.message) + '</p><button class="btn btn-primary" style="margin-top:14px" data-act="reload">إعادة المحاولة</button></div>'; }
+    if (my !== renderSeq) return;
+    page.innerHTML = (state.missing ? missingNote() : '') + html;
     window.scrollTo(0, 0);
-    var add = document.getElementById('add-sup'); if (add) add.onclick = openModal;
-    if (qs.get('modal') === 'supervisor' && state.screen === 'supervisors') openModal();
+    if (state.screen === 'new-shipment') bindShip();
+  }
+  function bindShip() {
+    var upd = function () { var n = 0, p = 0; document.querySelectorAll('.pick-qty').forEach(function (i) { var q = Number(i.value); if (q > 0) { n++; p += q; } }); var a = document.getElementById('sum-items'), b = document.getElementById('sum-pcs'); if (a) a.textContent = n; if (b) b.textContent = p; };
+    document.querySelectorAll('.pick-qty').forEach(function (i) { i.addEventListener('input', function () { i.closest('.pick-row').classList.toggle('on', Number(i.value) > 0); upd(); }); });
   }
   function go(s) { location.hash = '#/' + s; }
-  function fromHash() { var h = (location.hash || '').replace(/^#\//, ''); state.screen = S[h] ? h : 'home'; render(); }
+  function fromHash() { var h = (location.hash || '').replace(/^#\//, '').split('/'); state.screen = h[0] || 'home'; state.arg = h[1] || null; return render(); }
   document.addEventListener('click', function (e) {
     var t = e.target.closest('[data-go]'); if (t) { go(t.getAttribute('data-go')); return; }
-    var r = e.target.closest('[data-go-row]'); if (r && e.target.closest('tbody tr')) { go(r.getAttribute('data-go-row')); return; }
-    if (e.target.closest('#menu-btn')) { document.getElementById('sidebar').classList.toggle('open'); document.getElementById('app').classList.toggle('drawer-open'); return; }
-    if (e.target.closest('#logout')) {
-      var sb = window.KiswahRealtime && window.KiswahRealtime.getClient && window.KiswahRealtime.getClient();
-      (sb && !state.demo ? sb.auth.signOut() : Promise.resolve()).finally(function () { location.href = 'login.html'; });
+    var a = e.target.closest('[data-act]');
+    if (a) {
+      if (a.dataset.act === 'reload') { render(); return; }
+      var fn = ACT[a.dataset.act];
+      if (fn) { Promise.resolve(fn(a)).catch(function (err) { toast('تعذر تنفيذ الإجراء: ' + err.message); }); return; }
     }
+    var r = e.target.closest('tr[data-href]'); if (r) { location.hash = r.getAttribute('data-href'); return; }
+    if (e.target.closest('#menu-btn')) { document.getElementById('sidebar').classList.toggle('open'); document.getElementById('app').classList.toggle('drawer-open'); return; }
+    if (e.target.closest('#logout')) { (sb ? withTimeout(sb.auth.signOut(), 5000) : Promise.resolve()).then(function () { location.href = 'login.html'; }); return; }
     if (document.getElementById('app').classList.contains('drawer-open') && !e.target.closest('#sidebar')) { document.getElementById('sidebar').classList.remove('open'); document.getElementById('app').classList.remove('drawer-open'); }
   });
   window.addEventListener('hashchange', fromHash);
 
-  /* ---------- boot: real session first, demo only via ?demo= with no session ---------- */
-  var SMAP = { 'قيد المراجعة':'pending','تم الاستلام':'received','في المخزون':'in_stock','محجوزة':'reserved','تم التسليم':'delivered','مرفوض':'rejected','مرفوضة':'rejected','مقبول':'approved' };
-  async function loadLive(sb) {
-    var r = await withTimeout(sb.from('donations').select('*').order('created_at', { ascending: false }).limit(200), 10000);
-    if (!r || r.__timeout || r.error || !r.data) return false;
-    state.live = true;
-    state.total = r.data.length;
-    D.donations = r.data.map(function (x) {
-      var d = new Date(x.created_at);
-      return ['KS-' + String(x.id).slice(0, 4).toUpperCase(), x.donor_name || 'متبرع', x.pickup_mode || '—', (x.actual_pieces_count || x.pieces_count || 0) + ' قطعة',
-        x.confirmed_category || x.suggested_category || '—', SMAP[x.status] || 'pending'];
-    });
-    return true;
-  }
-  function withTimeout(pr, ms) {
-    return Promise.race([pr, new Promise(function (r) { setTimeout(function () { r({ __timeout: true }); }, ms); })]);
-  }
-
+  /* ---------- boot: real Supabase session only ---------- */
   async function boot() {
     try {
-      var demo = qs.get('demo');
-      var sb = null;
       try { sb = window.KiswahRealtime.getClient(); } catch (e) {}
       if (sb && typeof sb.then === 'function') { sb = await withTimeout(sb, 8000); if (sb && sb.__timeout) sb = null; }
-
-      var session = null;
-      if (sb) {
-        var sres = await withTimeout(sb.auth.getSession(), 8000);
-        session = sres && !sres.__timeout && sres.data ? sres.data.session : null;
+      if (!sb) { location.href = 'login.html'; return; }
+      var sres = await withTimeout(sb.auth.getSession(), 8000);
+      var session = sres && !sres.__timeout && sres.data ? sres.data.session : null;
+      if (!session) { location.href = 'login.html'; return; }
+      var res = await withTimeout(sb.from('profiles').select('*').eq('id', session.user.id).maybeSingle(), 8000);
+      var row = res && !res.__timeout ? res.data : null;
+      var role = row && row.role ? row.role : null;
+      if (!role) {
+        var u = await withTimeout(sb.auth.getUser(), 8000);
+        var user = u && !u.__timeout && u.data ? u.data.user : null;
+        var meta = (user && user.user_metadata) || {};
+        role = meta.role || meta.user_role || null;
       }
-
-      if (session) {
-        var res = await withTimeout(sb.from('profiles').select('*').eq('id', session.user.id).maybeSingle(), 8000);
-        var row = res && !res.__timeout ? res.data : null;
-        var role = row && row.role ? row.role : null;
-        if (!role) {
-          var u = await withTimeout(sb.auth.getUser(), 8000);
-          var user = u && !u.__timeout && u.data ? u.data.user : null;
-          var meta = (user && user.user_metadata) || {};
-          role = meta.role || meta.user_role || null;
-        }
-        if (role !== 'admin' && role !== 'super_admin') {
-          try { await withTimeout(sb.auth.signOut(), 6000); } catch (e) {}
-          location.href = 'login.html?err=role';
-          return;
-        }
-        state.role = role;
-        try { await loadLive(sb); } catch (e) {}
-        state.name = ((row && (row.full_name || row.name)) || session.user.email || '').trim() || state.name;
-      } else if (demo === 'admin' || demo === 'super_admin') {
-        state.demo = true; state.role = demo; state.name = demo === 'admin' ? 'هبة جمال' : 'سيف سكر';
-      } else {
-        location.href = 'login.html';
-        return;
+      if (role !== 'admin' && role !== 'super_admin') {
+        try { await withTimeout(sb.auth.signOut(), 6000); } catch (e) {}
+        location.href = 'login.html?err=role'; return;
       }
-
-      fromHash();
+      state.role = role; state.uid = session.user.id; state.email = session.user.email;
+      state.name = ((row && (row.full_name || row.name)) || session.user.email || '').trim() || 'مشرف';
+      await fromHash();
     } catch (err) {
-      document.getElementById('page').innerHTML = '<div class="card card-pad" style="max-width:520px;margin:40px auto;text-align:center">' +
-        '<h3 style="font-size:16px;font-weight:800;margin-bottom:6px">تعذر تحميل لوحة التحكم</h3>' +
-        '<p class="page-sub">' + (err && err.message ? err.message : 'خطأ غير متوقع') + '</p>' +
-        '<a class="btn btn-primary" href="login.html" style="margin-top:14px">العودة لتسجيل الدخول</a></div>';
+      document.getElementById('page').innerHTML = '<div class="card card-pad" style="max-width:520px;margin:40px auto;text-align:center"><h3 style="font-size:16px;font-weight:800;margin-bottom:6px">تعذر تحميل لوحة التحكم</h3><p class="page-sub">' + esc(err && err.message ? err.message : 'خطأ غير متوقع') + '</p><a class="btn btn-primary" href="login.html" style="margin-top:14px">العودة لتسجيل الدخول</a></div>';
     } finally {
       if (window.KiswahLoader) window.KiswahLoader.hide();
     }
   }
-
   boot();
 })();
