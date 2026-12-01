@@ -25,6 +25,8 @@
     injectLoader();
   }
 
+  let loaderWatchdog = null;
+
   window.KiswahLoader = {
     show(message) {
       injectLoader();
@@ -32,8 +34,14 @@
       const txt = document.getElementById('kiswah-loader-text');
       if (txt && message) txt.textContent = message;
       if (el) el.classList.remove('is-hidden');
+      clearTimeout(loaderWatchdog);
+      loaderWatchdog = setTimeout(() => {
+        const node = document.getElementById('kiswah-global-loader');
+        if (node) node.classList.add('is-hidden');
+      }, 10000);
     },
     hide() {
+      clearTimeout(loaderWatchdog);
       const el = document.getElementById('kiswah-global-loader');
       if (el) el.classList.add('is-hidden');
     }

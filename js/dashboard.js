@@ -333,28 +333,57 @@
   window.addEventListener('hashchange', fromHash);
 
   /* ---------- boot: real session first, demo only via ?demo= with no session ---------- */
-  async function boot() {
-    var demo = qs.get('demo');
-    var sb = null;
-    try { sb = window.KiswahRealtime.getClient(); } catch (e) {}
-    var session = null;
-    if (sb) { try { session = (await sb.auth.getSession()).data.session; } catch (e) {} }
-    if (session) {
-      var res = await sb.from('profiles').select('*').eq('id', session.user.id).maybeSingle();
-      var role = res.data && res.data.role;
-      if (!role) {
-        var u = await sb.auth.getUser();
-        var meta = (u.data && u.data.user && u.data.user.user_metadata) || {};
-        role = meta.role || meta.user_role;
-      }
-      if (role !== 'admin' && role !== 'super_admin') { await sb.auth.signOut(); location.href = 'login.html?err=role'; return; }
-      state.role = role;
-      state.name = ((res.data && (res.data.full_name || res.data.name)) || session.user.email || '').trim() || state.name;
-    } else if (demo === 'admin' || demo === 'super_admin') {
-      state.demo = true; state.role = demo; state.name = demo === 'admin' ? 'هبة جمال' : 'سيف سكر';
-    } else { location.href = 'login.html'; return; }
-    fromHash();
-    if (window.KiswahLoader) window.KiswahLoader.hide();
+  function withTimeout(pr, ms) {
+    return Promise.race([pr, new Promise(function (r) { setTimeout(function () { r({ __timeout: true }); }, ms); })]);
   }
+
+  async function boot() {
+    try {
+      var demo = qs.get('demo');
+      var sb = null;
+      try { sb = window.KiswahRealtime.getClient(); } catch (e) {}
+      if (sb && typeof sb.then === 'function') { sb = await withTimeout(sb, 8000); if (sb && sb.__timeout) sb = null; }
+
+      var session = null;
+      if (sb) {
+        var sres = await withTimeout(sb.auth.getSession(), 8000);
+        session = sres && !sres.__timeout && sres.data ? sres.data.session : null;
+      }
+
+      if (session) {
+        var res = await withTimeout(sb.from('profiles').select('*').eq('id', session.user.id).maybeSingle(), 8000);
+        var row = res && !res.__timeout ? res.data : null;
+        var role = row && row.role ? row.role : null;
+        if (!role) {
+          var u = await withTimeout(sb.auth.getUser(), 8000);
+          var user = u && !u.__timeout && u.data ? u.data.user : null;
+          var meta = (user && user.user_metadata) || {};
+          role = meta.role || meta.user_role || null;
+        }
+        if (role !== 'admin' && role !== 'super_admin') {
+          try { await sb.auth.signOut(); } catch (e) {}
+          location.href = 'login.html?err=role';
+          return;
+        }
+        state.role = role;
+        state.name = ((row && (row.full_name || row.name)) || session.user.email || '').trim() || state.name;
+      } else if (demo === 'admin' || demo === 'super_admin') {
+        state.demo = true; state.role = demo; state.name = demo === 'admin' ? 'هبة جمال' : 'سيف سكر';
+      } else {
+        location.href = 'login.html';
+        return;
+      }
+
+      fromHash();
+    } catch (err) {
+      document.getElementById('page').innerHTML = '<div class="card card-pad" style="max-width:520px;margin:40px auto;text-align:center">' +
+        '<h3 style="font-size:16px;font-weight:800;margin-bottom:6px">تعذر تحميل لوحة التحكم</h3>' +
+        '<p class="page-sub">' + (err && err.message ? err.message : 'خطأ غير متوقع') + '</p>' +
+        '<a class="btn btn-primary" href="login.html" style="margin-top:14px">العودة لتسجيل الدخول</a></div>';
+    } finally {
+      if (window.KiswahLoader) window.KiswahLoader.hide();
+    }
+  }
+
   boot();
 })();

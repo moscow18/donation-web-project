@@ -58,41 +58,55 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 });
 
+function withTimeout(promise, ms) {
+  return Promise.race([
+    promise,
+    new Promise((resolve) => setTimeout(() => resolve({ __timeout: true }), ms))
+  ]);
+}
+
 async function redirectByUserRole(userId) {
   window.KiswahLoader.show('جاري التحقق من صلاحيات الإدارة...');
-  let role = null;
-  let profileError = null;
+  try {
+    let role = null;
+    let profileError = null;
 
-  const { data: profile, error } = await sb
-    .from('profiles')
-    .select('*')
-    .eq('id', userId)
-    .maybeSingle();
-  if (error) profileError = error;
-  role = profile && profile.role ? profile.role : null;
+    const res = await withTimeout(sb.from('profiles').select('*').eq('id', userId).maybeSingle(), 8000);
 
-  if (!role) {
-    const { data: userData } = await sb.auth.getUser();
-    const meta = (userData && userData.user && userData.user.user_metadata) || {};
-    role = meta.role || meta.user_role || null;
-  }
+    if (res && res.__timeout) {
+      profileError = { message: 'انتهت مهلة قراءة الصلاحيات.' };
+    } else if (res && res.error) {
+      profileError = res.error;
+    } else if (res && res.data && res.data.role) {
+      role = res.data.role;
+    }
 
-  if (role === 'admin' || role === 'super_admin') {
-    window.location.href = 'dashboard.html';
-    return;
-  }
+    if (!role) {
+      const u = await withTimeout(sb.auth.getUser(), 8000);
+      const user = u && !u.__timeout && u.data ? u.data.user : null;
+      const meta = (user && user.user_metadata) || {};
+      role = meta.role || meta.user_role || null;
+    }
 
-  window.KiswahLoader.hide();
-  if (profileError) {
-    window.showKiswahToast('تعذر قراءة صلاحيات الحساب: ' + profileError.message);
-    return;
+    if (role === 'admin' || role === 'super_admin') {
+      window.location.href = 'dashboard.html';
+      return;
+    }
+    if (profileError) {
+      window.showKiswahToast('تعذر قراءة صلاحيات الحساب: ' + profileError.message + ' أعد المحاولة.');
+      return;
+    }
+    if (!role) {
+      window.showKiswahToast('لا يوجد ملف تعريف (profiles) مرتبط بهذا الحساب. تواصل مع المشرف العام.');
+      return;
+    }
+    await sb.auth.signOut();
+    window.showKiswahToast('بوابة الويب مخصصة للمشرفين (Admin / Super Admin). يرجى استخدام تطبيق الموبايل.');
+  } catch (err) {
+    window.showKiswahToast('حدث خطأ غير متوقع: ' + (err && err.message ? err.message : 'أعد المحاولة'));
+  } finally {
+    window.KiswahLoader.hide();
   }
-  if (!role) {
-    window.showKiswahToast('لا يوجد ملف تعريف (profiles) مرتبط بهذا الحساب. تواصل مع المشرف العام.');
-    return;
-  }
-  await sb.auth.signOut();
-  window.showKiswahToast('بوابة الويب مخصصة للمشرفين (Admin / Super Admin). يرجى استخدام تطبيق الموبايل.');
 }
 
 function showView(viewId) {
@@ -378,26 +392,42 @@ function setupNewPasswordForm() {
       window.showKiswahToast('يجب أن تتكون كلمة المرور من 8 أحرف على الأقل وتحتوي على رقم.');
       return;
     }
-
     if (newPassword !== confirmPassword) {
       window.showKiswahToast('كلمتا المرور غير متطابقتين.');
       return;
     }
+    if (!sb) { window.showKiswahToast('تعذر الاتصال بالخادم. أعد تحميل الصفحة.'); return; }
 
     window.KiswahLoader.show('جاري حفظ كلمة المرور الجديدة...');
 
-    const { error } = await sb.auth.updateUser({ password: newPassword });
+    try {
+      const res = await withTimeout(sb.auth.updateUser({ password: newPassword }), 20000);
 
-    window.KiswahLoader.hide();
+      if (!res || res.__timeout) {
+        showView('view-login');
+        window.showKiswahToast('استغرق الحفظ وقتاً أطول من المتوقع. جرّب تسجيل الدخول بكلمة المرور الجديدة.');
+        return;
+      }
+      if (res.error) {
+        window.showKiswahToast('تعذر تحديث كلمة المرور: ' + res.error.message);
+        return;
+      }
 
-    if (error) {
-      window.showKiswahToast('تعذر تحديث كلمة المرور: ' + error.message);
-      return;
+      try { history.replaceState(null, '', window.location.pathname); } catch (_) {}
+      window.showKiswahToast('تم تغيير كلمة المرور بنجاح. جاري تحويلك للوحة التحكم...');
+
+      const sres = await withTimeout(sb.auth.getSession(), 8000);
+      const session = sres && !sres.__timeout && sres.data ? sres.data.session : null;
+      if (session && session.user) {
+        await redirectByUserRole(session.user.id);
+        return;
+      }
+      showView('view-login');
+      window.showKiswahToast('تم تغيير كلمة المرور. سجّل الدخول بكلمة المرور الجديدة.');
+    } catch (err) {
+      window.showKiswahToast('تعذر تحديث كلمة المرور: ' + (err && err.message ? err.message : 'أعد المحاولة'));
+    } finally {
+      window.KiswahLoader.hide();
     }
-
-    window.showKiswahToast('تم تغيير كلمة المرور بنجاح!');
-    const { data: { session } } = await sb.auth.getSession();
-    if (session && session.user) { await redirectByUserRole(session.user.id); return; }
-    showView('view-login');
   });
 }
