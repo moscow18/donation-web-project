@@ -41,7 +41,7 @@
   function pill(k) { var s = D.status[k] || [k,'mut']; return '<span class="pill pill-' + s[1] + '"><i></i>' + s[0] + '</span>'; }
   function av(n, g) { return '<span class="av' + (g?' g':'') + '">' + String(n).trim().charAt(0) + '</span>'; }
   function fmt(n) { return Number(n).toLocaleString('en-US'); }
-  var tints = ['#8A7A6A','#A08C79','#6F6558','#B49B84','#5E574D','#C0A794'];
+  var tints = ['#1E3B30','#896B42','#A3B5A8','#B79B6E','#5E7F6C','#C7B28A'];
 
   /* ---------- navigation model ---------- */
   var NAV = {
@@ -139,10 +139,10 @@
   function by(list, f) { var m = {}; list.forEach(function (x) { var k = f(x); m[k] = (m[k] || 0) + 1; }); return m; }
 
   function empty(msg, sub) {
-    return '<div class="empty-state"><div style="color:#C3BBAE;margin-bottom:10px">' + ic('box', 30, 1.4) + '</div><div class="strong" style="font-size:14px">' + msg + '</div>' + (sub ? '<div class="page-sub" style="margin-top:4px">' + sub + '</div>' : '') + '</div>';
+    return '<div class="empty-state"><div style="color:var(--gold);margin-bottom:10px">' + ic('box', 30, 1.4) + '</div><div class="strong" style="font-size:14px">' + msg + '</div>' + (sub ? '<div class="page-sub" style="margin-top:4px">' + sub + '</div>' : '') + '</div>';
   }
   function missingNote() {
-    return '<div class="warn-box" style="margin:0 0 14px;background:#FBF6EF;border-color:#EFE2CE;color:#8A6528">' + ic('alert', 14) + '<span>بعض جداول قاعدة البيانات لم تُنشأ بعد. شغّل ملف kiswah_schema.sql في Supabase SQL Editor ثم أعد تحميل الصفحة.</span></div>';
+    return '<div class="warn-box" style="margin:0 0 14px;background:var(--warn-bg);border-color:#EBDFCB;color:#7A5A22">' + ic('alert', 14) + '<span>بعض جداول قاعدة البيانات لم تُنشأ بعد. شغّل ملف kiswah_schema.sql في Supabase SQL Editor ثم أعد تحميل الصفحة.</span></div>';
   }
   function table(heads, rows, hrefs) {
     return '<div class="tbl-wrap"><table class="tbl"><thead><tr>' + heads.map(function (h) { return '<th>' + h + '</th>'; }).join('') + '</tr></thead><tbody>' +
@@ -159,13 +159,13 @@
       var len = c * p.c / total, s = '<circle cx="60" cy="60" r="' + r + '" fill="none" stroke="' + p.v + '" stroke-width="14" stroke-dasharray="' + Math.max(len - 2, 0) + ' ' + (c - len + 2) + '" stroke-dashoffset="' + (-off) + '" transform="rotate(-90 60 60)"/>';
       off += len; return s;
     }).join('');
-    return '<div class="donut-wrap"><svg width="' + (size || 150) + '" height="' + (size || 150) + '" viewBox="0 0 120 120"><circle cx="60" cy="60" r="46" fill="none" stroke="#F1EEE7" stroke-width="14"/>' + segs + '</svg><div class="donut-center"><div class="v num">' + fmt(centerV) + '</div><div class="l">' + (centerL || '') + '</div></div></div>';
+    return '<div class="donut-wrap"><svg width="' + (size || 150) + '" height="' + (size || 150) + '" viewBox="0 0 120 120"><circle cx="60" cy="60" r="46" fill="none" stroke="#F0EDE6" stroke-width="14"/>' + segs + '</svg><div class="donut-center"><div class="v num">' + fmt(centerV) + '</div><div class="l">' + (centerL || '') + '</div></div></div>';
   }
   function legend(parts) {
     var total = parts.reduce(function (a, b) { return a + b.c; }, 0) || 1;
     return '<div class="legend">' + parts.map(function (c) { return '<div class="row"><span class="sw" style="background:' + c.v + '"></span>' + esc(c.n) + '<span class="pc num">' + Math.round(c.c * 100 / total) + '%</span></div>'; }).join('') + '</div>';
   }
-  var PAL = ['#BE4E2B', '#D98D6F', '#C9BFB0', '#8C8478'];
+  var PAL = ['#1E3B30', '#896B42', '#A3B5A8', '#D9C7A5'];
   function catParts(donations) {
     var m = {}; donations.forEach(function (d) { var k = dcat(d); m[k] = (m[k] || 0) + (dpieces(d) || 1); });
     var arr = Object.keys(m).map(function (k) { return { n: k, c: m[k] }; }).sort(function (a, b) { return b.c - a.c; });
@@ -180,7 +180,7 @@
       var d = new Date(x.created_at); keys.forEach(function (k) { if (k.y === d.getFullYear() && k.m === d.getMonth()) { k.a++; if (x.status === 'تم التسليم') k.b++; } });
     });
     var max = Math.max.apply(null, keys.map(function (k) { return k.a; }).concat([1]));
-    return '<div class="bars">' + keys.map(function (k) { return '<div class="bar-g"><span style="height:' + Math.max(k.a * 100 / max, k.a ? 4 : 0) + '%;background:#BE4E2B"></span><span style="height:' + Math.max(k.b * 100 / max, k.b ? 4 : 0) + '%;background:#E3D9CC"></span></div>'; }).join('') +
+    return '<div class="bars">' + keys.map(function (k) { return '<div class="bar-g"><span style="height:' + Math.max(k.a * 100 / max, k.a ? 4 : 0) + '%;background:#1E3B30"></span><span style="height:' + Math.max(k.b * 100 / max, k.b ? 4 : 0) + '%;background:#A3B5A8"></span></div>'; }).join('') +
       '</div><div class="bar-x">' + keys.map(function (k) { return '<span>' + DAYS_AR[k.m].slice(0, 3) + '</span>'; }).join('') + '</div>';
   }
 
@@ -256,11 +256,11 @@
       [[fmt(pieces), 'قطعة تم التبرع بها'], [fmt(delivered), 'قطعة وصلت لأسر'], [fmt(famOk), 'أسرة موثّقة'], [fmt(cenOk), 'مراكز نشطة']].map(function (x) { return '<div class="hero-stat"><div class="v num">' + x[0] + '</div><div class="l">' + x[1] + '</div></div>'; }).join('') + '</div></div>';
     var stages = [['قيد المراجعة', 'قيد المراجعة'], ['تم الاستلام', 'استلام في المركز'], ['في المخزون', 'في المخزون'], ['محجوزة', 'محجوزة لأسرة'], ['تم التسليم', 'تم التسليم']];
     var cnt = by(don, function (d) { return d.status; });
-    var journey = card('رحلة القطعة الآن', '<div class="pipe pipe-j" style="margin:0">' + stages.map(function (s) { return '<div class="st" style="background:#FBFAF7;border-color:#F1EEE7"><div class="v num">' + fmt(cnt[s[0]] || 0) + '</div><div class="l" style="color:var(--muted)">' + s[1] + '</div></div>'; }).join('') + '</div>');
+    var journey = card('رحلة القطعة الآن', '<div class="pipe pipe-j" style="margin:0">' + stages.map(function (s) { return '<div class="st" style="background:#F7F5F1;border-color:#EFEBE2"><div class="v num">' + fmt(cnt[s[0]] || 0) + '</div><div class="l" style="color:var(--muted)">' + s[1] + '</div></div>'; }).join('') + '</div>');
     var parts = catParts(don);
     var catBody = parts.length ? '<div style="display:flex;align-items:center;gap:18px;flex-wrap:wrap;justify-content:center">' + donut(parts, 150, pieces, 'قطعة') + legend(parts) + '</div>' : empty('لا توجد تبرعات بعد');
     var row2 = '<div class="split" style="margin-top:14px">' + card('حسب الفئة', catBody, 'كل التبرعات') +
-      card('التبرعات على مدار 12 شهر', monthBars(don), '', '<span class="tiny muted">● تبرعات &nbsp; <span style="color:#C9BFB0">●</span> تسليمات</span>') + '</div>';
+      card('التبرعات على مدار 12 شهر', monthBars(don), '', '<span class="tiny muted">● تبرعات &nbsp; <span style="color:#A3B5A8">●</span> تسليمات</span>') + '</div>';
     var al = [];
     var low = inv.filter(function (x) { return Number(x.quantity) < Number(x.min_quantity || LOW); });
     if (low.length) al.push(['box', 'مخزون منخفض: ' + esc((low[0].subcategory || low[0].category) + ' ' + (low[0].age_group || '')), 'متبقي ' + fmt(low[0].quantity) + ' قطعة' + (low.length > 1 ? ' و' + (low.length - 1) + ' أصناف أخرى' : ''), '', 'inventory']);
@@ -326,7 +326,7 @@
     var cats = {}; inv.forEach(function (x) { cats[x.category || 'أخرى'] = (cats[x.category || 'أخرى'] || 0) + Number(x.quantity || 0); });
     var ck = Object.keys(cats).sort(function (a, b) { return cats[b] - cats[a]; }), mx = Math.max.apply(null, ck.map(function (k) { return cats[k]; }).concat([1]));
     var cc = ck.length ? '<div class="cats">' + ck.slice(0, 5).map(function (k, i) { return '<div class="cat"><div class="thumb" style="background:' + tints[i] + '">' + ic('hanger', 30, 1.4) + '<span class="cnt num">' + fmt(cats[k]) + '</span></div><div class="body"><div class="nm">' + esc(k) + '</div><div class="sub">متاح</div><div class="track"><i style="width:' + Math.round(cats[k] * 100 / mx) + '%"></i></div></div></div>'; }).join('') + '</div>' : empty('لا توجد أصناف في المخزون', 'أضف أول صنف من الزر أعلاه');
-    var shades = ['#F7F4EE', '#EFE7DB', '#DED2C0', '#C4B49D', '#8E7A62'];
+    var shades = ['#F4EFE5', '#E7DCC4', '#D3C09A', '#B79B6E', '#896B42'];
     var subs = {}; inv.forEach(function (x) { var s = x.subcategory || x.category || '—'; subs[s] = subs[s] || {}; subs[s][x.age_group] = (subs[s][x.age_group] || 0) + Number(x.quantity || 0); });
     var sk = Object.keys(subs), hmax = Math.max.apply(null, [1].concat(sk.map(function (s) { return Math.max.apply(null, AGES.map(function (a) { return subs[s][a] || 0; })); })));
     var heat = sk.length ? '<table class="hm"><thead><tr><th></th>' + AGES.map(function (a) { return '<th>' + a + ' سنة</th>'; }).join('') + '</tr></thead><tbody>' + sk.map(function (s) {
