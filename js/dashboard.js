@@ -60,7 +60,7 @@
   var TITLES = {
     home:'الرئيسية',donations:'التبرعات',donation:'تفاصيل التبرع',inventory:'المخزون',families:'الأسر',family:'ملف الأسرة',
     staff:'الموظفون',centers:'المراكز',supervisors:'المشرفون',ratings:'التقييمات',reports:'التقارير',
-    needs:'طلبات الاحتياجات',shipments:'الشحنات','new-shipment':'شحنة جديدة',donors:'المتبرعين',beneficiaries:'المستفيدين'
+    needs:'طلبات الاحتياجات',shipments:'الشحنات','new-shipment':'شحنة جديدة',donors:'المتبرعين',beneficiaries:'المستفيدين',settings:'الإعدادات'
   };
   var PARENT = { donation:'donations', family:'families', 'new-shipment':'shipments' };
 
@@ -480,7 +480,27 @@
   };
 
   S.settings = async function () {
-    return head('الإعدادات', 'حسابك', '') + card('الحساب', '<div class="info-list"><div class="row"><span class="k">الاسم</span><span class="v">' + esc(state.name) + '</span></div><div class="row"><span class="k">البريد</span><span class="v" dir="ltr">' + esc(state.email || '—') + '</span></div><div class="row"><span class="k">الصلاحية</span><span class="v">' + (state.role === 'super_admin' ? 'مشرف عام' : 'مسؤول مخزن') + '</span></div></div>');
+    var roleName = state.role === 'super_admin' ? 'مشرف عام' : 'مسؤول مخزن';
+    var profile =
+      '<div class="profile-card card" style="max-width:560px">' +
+        '<div class="profile-top"><span class="av" style="width:52px;height:52px;font-size:17px">' + esc((state.name || 'S').charAt(0)) + '</span>' +
+          '<div><div class="strong" style="font-size:15px">' + esc(state.name) + '</div>' +
+          '<div class="muted tiny" dir="ltr" style="text-align:right">' + esc(state.email || '—') + '</div></div>' +
+          '<span class="pill pill-gold" style="margin-inline-start:auto"><i></i>' + roleName + '</span>' +
+        '</div>' +
+        '<div class="info-list" style="border-top:1px solid var(--line);padding-top:16px;margin-top:18px">' +
+          '<div class="row"><span class="k">الاسم بالكامل</span><span class="v">' + esc(state.name) + '</span></div>' +
+          '<div class="row"><span class="k">البريد الإلكتروني</span><span class="v" dir="ltr">' + esc(state.email || '—') + '</span></div>' +
+          '<div class="row"><span class="k">الصلاحية</span><span class="v">' + roleName + '</span></div>' +
+          '<div class="row"><span class="k">نطاق الوصول</span><span class="v">' + (state.role === 'super_admin' ? 'كل المراكز' : 'مركز واحد') + '</span></div>' +
+        '</div>' +
+      '</div>';
+    var security =
+      '<div class="card card-pad" style="max-width:560px;margin-top:16px">' +
+        '<div class="strong" style="font-size:13.5px;margin-bottom:6px">الأمان</div>' +
+        '<p class="page-sub" style="margin:0;line-height:1.9">كلمة المرور تُدار من حسابك. لو نسيتها استخدم «نسيت كلمة المرور؟» في صفحة الدخول ليوصلك رابط إعادة التعيين على بريدك. لتغيير صلاحية حساب، تواصل مع المشرف العام.</p>' +
+      '</div>';
+    return head('الإعدادات', 'بيانات حسابك وصلاحياتك', '') + profile + security;
   };
 
   /* ---------- actions ---------- */
