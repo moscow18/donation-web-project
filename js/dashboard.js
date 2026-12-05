@@ -139,7 +139,7 @@
   function by(list, f) { var m = {}; list.forEach(function (x) { var k = f(x); m[k] = (m[k] || 0) + 1; }); return m; }
 
   function empty(msg, sub) {
-    return '<div class="card card-pad" style="text-align:center;padding:40px 20px"><div style="color:#C3BBAE;margin-bottom:10px">' + ic('box', 30, 1.4) + '</div><div class="strong" style="font-size:14px">' + msg + '</div>' + (sub ? '<div class="page-sub" style="margin-top:4px">' + sub + '</div>' : '') + '</div>';
+    return '<div class="empty-state"><div style="color:#C3BBAE;margin-bottom:10px">' + ic('box', 30, 1.4) + '</div><div class="strong" style="font-size:14px">' + msg + '</div>' + (sub ? '<div class="page-sub" style="margin-top:4px">' + sub + '</div>' : '') + '</div>';
   }
   function missingNote() {
     return '<div class="warn-box" style="margin:0 0 14px;background:#FBF6EF;border-color:#EFE2CE;color:#8A6528">' + ic('alert', 14) + '<span>بعض جداول قاعدة البيانات لم تُنشأ بعد. شغّل ملف kiswah_schema.sql في Supabase SQL Editor ثم أعد تحميل الصفحة.</span></div>';

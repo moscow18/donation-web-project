@@ -457,6 +457,9 @@ table.tbl td.wrap{white-space:normal;min-width:170px}
   font-family:inherit;font-size:18px;font-weight:600;outline:0;background:var(--card);color:var(--ink)}
 .otp-input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(190,78,43,.1)}
 
+.empty-state{text-align:center;padding:44px 20px;background:#FCFBF8;border:1px solid var(--line-2);border-radius:14px}
+.empty-state .strong{font-weight:500}
+
 /* ---------- skeleton loading ---------- */
 .sk{position:relative;overflow:hidden;background:var(--sk-base);border-radius:8px}
 .sk:after{content:"";position:absolute;inset:0;transform:translateX(-100%);
