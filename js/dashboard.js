@@ -672,12 +672,8 @@
       var res = await withTimeout(sb.from('profiles').select('*').eq('id', session.user.id).maybeSingle(), 8000);
       var row = res && !res.__timeout ? res.data : null;
       var role = row && row.role ? row.role : null;
-      if (!role) {
-        var u = await withTimeout(sb.auth.getUser(), 8000);
-        var user = u && !u.__timeout && u.data ? u.data.user : null;
-        var meta = (user && user.user_metadata) || {};
-        role = meta.role || meta.user_role || null;
-      }
+      // The role comes only from the profiles table. Signup metadata is user-writable,
+      // so it must never be trusted as a source of privileges.
       if (role !== 'admin' && role !== 'super_admin') {
         try { await withTimeout(sb.auth.signOut(), 6000); } catch (e) {}
         location.href = 'login.html?err=role'; return;
