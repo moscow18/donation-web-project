@@ -13,7 +13,7 @@
           <path d="M6 15.25h12"></path>
         </svg>
       </div>
-      <div class="kiswah-loader-title">كسوة</div>
+      <div class="kiswah-loader-title">Sotra</div>
       <div id="kiswah-loader-text" class="kiswah-loader-sub">جاري التحميل ومزامنة البيانات...</div>
     `;
     (document.body || document.documentElement).appendChild(loader);
