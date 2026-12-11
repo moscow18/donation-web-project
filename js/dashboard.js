@@ -11,6 +11,7 @@
     box:'<path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/>',
     users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/>',
     star:'<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
+    chart:'<path d="M4 20V11M10 20V4M16 20v-6M2 20h20"/>',
     id:'<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2.2"/><path d="M5.5 16c.6-1.8 2-2.5 3.5-2.5s2.9.7 3.5 2.5M15 10h3M15 14h3"/>',
     pin:'<path d="M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>',
     doc:'<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>',
@@ -49,23 +50,25 @@
       ['', [['home','الرئيسية','home']]],
       ['العمليات', [['donations','التبرعات','gift'],['inventory','المخزون','box']]],
       ['المجتمع', [['donors','المتبرعين','users'],['families','الأسر','heart'],['ratings','التقييمات','star']]],
-      ['الإدارة', [['staff','الموظفون','id'],['centers','المراكز','pin'],['reports','التقارير','doc'],['supervisors','المشرفون','shield']]]
+      ['الإدارة', [['analytics','تحليل المراكز','chart'],['staff','الموظفون','id'],['centers','المراكز','pin'],['reports','التقارير','doc'],['supervisors','المشرفون','shield']]]
     ],
     admin: [
       ['', [['home','الرئيسية','home']]],
       ['العمليات', [['needs','طلبات الاحتياجات','list'],['shipments','الشحنات','truck'],['donations','التبرعات','gift'],['inventory','المخزون','box']]],
-      ['المجتمع', [['donors','المتبرعين','users'],['beneficiaries','المستفيدين','heart']]]
+      ['المجتمع', [['donors','المتبرعين','users'],['beneficiaries','المستفيدين','heart']]],
+      ['التحليلات', [['analytics','تحليل مركزك','chart']]]
     ],
     supervisor: [
       ['', [['home','الرئيسية','home']]],
       ['العمليات', [['needs','طلبات الاحتياجات','list'],['shipments','الشحنات','truck'],['donations','التبرعات','gift'],['inventory','المخزون','box']]],
-      ['المجتمع', [['donors','المتبرعين','users'],['beneficiaries','المستفيدين','heart']]]
+      ['المجتمع', [['donors','المتبرعين','users'],['beneficiaries','المستفيدين','heart']]],
+      ['التحليلات', [['analytics','تحليل مركزك','chart']]]
     ]
   };
   var TITLES = {
     home:'الرئيسية',donations:'التبرعات',donation:'تفاصيل التبرع',inventory:'المخزون',families:'الأسر',family:'ملف الأسرة',
     staff:'الموظفون',centers:'المراكز',supervisors:'المشرفون',ratings:'التقييمات',reports:'التقارير',
-    needs:'طلبات الاحتياجات',shipments:'الشحنات','new-shipment':'شحنة جديدة',donors:'المتبرعين',beneficiaries:'المستفيدين',settings:'الإعدادات'
+    needs:'طلبات الاحتياجات',shipments:'الشحنات','new-shipment':'شحنة جديدة',donors:'المتبرعين',beneficiaries:'المستفيدين',settings:'الإعدادات',analytics:'تحليل المراكز'
   };
   var PARENT = { donation:'donations', family:'families', 'new-shipment':'shipments' };
 
@@ -413,6 +416,43 @@
     return head('المشرفون', 'حسابات المشرفين وصلاحياتهم', btn('إضافة مشرف', 'primary', 'plus', 'data-act="role-add" data-title="إضافة مشرف جديد" data-role="admin"')) +
       kpis([['مشرفو المراكز', fmt(sup.filter(function (p) { return p.role === 'supervisor'; }).length), '', 'shield'], ['مشرف عام', fmt(sup.filter(function (p) { return p.role === 'super_admin'; }).length), '', 'star'], ['مسؤولو مخازن', fmt(sup.filter(function (p) { return p.role === 'admin'; }).length), '', 'box'], ['موقوفون', fmt(sup.filter(function (p) { return p.is_active === false; }).length), '', 'x']]) +
       card('كل المشرفين', sup.length ? table(['المشرف', 'البريد', 'المركز', 'الصلاحية', 'الحالة'], sup.map(function (p) { var nm = pname(p) || '—'; return ['<div class="cell-main">' + av(nm, 1) + '<div class="t">' + esc(nm) + '</div></div>', '<span dir="ltr">' + esc(p.email || '—') + '</span>', esc(cm[p.center_id] || 'كل المراكز'), p.role === 'super_admin' ? '<span class="pill pill-gold">مشرف عام</span>' : (p.role === 'supervisor' ? '<span class="pill pill-info">مشرف مركز</span>' : '<span class="pill pill-info">مسؤول مخزن</span>'), pill(p.is_active === false ? 'موقوف' : 'نشط')]; })) : empty('لا يوجد مشرفون'));
+  };
+
+  S.analytics = async function () {
+    var arg = state.arg || null;
+    var res = await sb.rpc('center_analytics', { p_center: arg });
+    if (res && res.error) throw new Error(res.error.message);
+    var d = (res && res.data) || {};
+    var k = d.kpis || {}, tr = d.trend || [], stt = d.statuses || {}, cmp = d.centers || null;
+    var isSuper = state.role === 'super_admin';
+    var title = d.center ? ('تحليل ' + d.center.name) : 'تحليل المراكز';
+    var sub = d.center ? [d.center.warehouse, d.center.supervisor ? 'المشرف: ' + d.center.supervisor : null, d.center.manager ? 'مسؤول المخزن: ' + d.center.manager : null].filter(Boolean).join(' · ') : 'كل المراكز في شاشة واحدة';
+    var switcher = '';
+    if (isSuper && cmp && cmp.length) {
+      var chips = [['', 'كل المراكز']].concat(cmp.map(function (c) { return [c.id, c.name]; }));
+      switcher = '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px">' + chips.map(function (c) {
+        return '<button class="btn btn-sm ' + ((arg || '') === c[0] ? 'btn-primary' : 'btn-ghost') + '" data-go="analytics' + (c[0] ? '/' + c[0] : '') + '">' + esc(c[1]) + '</button>';
+      }).join('') + '</div>';
+    }
+    var maxP = 1; tr.forEach(function (t) { if (Number(t.pieces) > maxP) maxP = Number(t.pieces); });
+    var bars = tr.length ? '<div style="display:flex;gap:10px;align-items:flex-end;padding-top:6px">' + tr.map(function (t) {
+      var h = Math.max(3, Math.round(Number(t.pieces) * 110 / maxP));
+      return '<div style="flex:1;text-align:center"><div class="num" style="font-size:11px;font-weight:800;margin-bottom:5px">' + fmt(t.pieces) + '</div>' +
+        '<div style="height:110px;display:flex;align-items:flex-end"><div style="width:100%;height:' + h + 'px;background:var(--accent);opacity:.85;border-radius:8px 8px 2px 2px"></div></div>' +
+        '<div style="font-size:10.5px;color:var(--muted);margin-top:7px">' + esc(DAYS_AR[Number(String(t.m).slice(5, 7)) - 1] || t.m) + '</div></div>';
+    }).join('') + '</div>' : empty('لا توجد بيانات بعد');
+    var keys = Object.keys(stt);
+    var stHtml = keys.length ? '<div style="display:flex;gap:8px;flex-wrap:wrap">' + keys.map(function (key) {
+      return '<span class="pill pill-' + (SC[key] || 'mut') + '"><i></i>' + esc(key) + ' · ' + fmt(stt[key]) + '</span>';
+    }).join('') + '</div>' : '<div class="page-sub">لا توجد تبرعات في هذا النطاق بعد</div>';
+    var cmpHtml = (isSuper && cmp && cmp.length) ? card('مقارنة المراكز', table(['المركز', 'المخزن', 'تبرعات', 'قطع', 'متبرعون', 'أسر', 'دخل المخزن', 'خرج', 'رصيد'],
+      cmp.map(function (c) { return [esc(c.name), esc(c.warehouse || '—'), '<span class="num">' + fmt(c.donations) + '</span>', '<span class="num">' + fmt(c.pieces) + '</span>', '<span class="num">' + fmt(c.donors) + '</span>', '<span class="num">' + fmt(c.families) + '</span>', '<span class="num">' + fmt(c.in_pieces) + '</span>', '<span class="num">' + fmt(c.out_pieces) + '</span>', '<span class="num">' + fmt(c.stock) + '</span>']; }))) : '';
+    return head(title, sub, '') + switcher +
+      kpis([['تبرعات', fmt(k.donations || 0), 'في هذا النطاق', 'gift'], ['قطع', fmt(k.pieces || 0), 'إجمالي القطع', 'box'], ['متبرعون', fmt(k.donors || 0), 'مختلفون', 'users'], ['أسر', fmt(k.families_verified || 0) + ' / ' + fmt(k.families || 0), 'موثّقة / الكل', 'heart']]) +
+      kpis([['دخل المخزن', fmt(k.in_pieces || 0), 'قطعة مقبولة', 'down'], ['خرج من المخزن', fmt(k.out_pieces || 0), 'شحنات مسلّمة', 'truck'], ['رصيد المخزن', fmt(k.stock || 0), 'قطعة متاحة', 'box'], ['تم توزيعها', fmt(k.distributed || 0), 'سجل توزيع', 'check']]) +
+      card('الحركة خلال 6 شهور', bars, 'قطع') +
+      card('حالات التبرعات', stHtml) +
+      cmpHtml;
   };
 
   S.ratings = async function () {
