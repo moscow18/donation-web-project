@@ -195,7 +195,7 @@
   function donationRows(list, pm) {
     return list.map(function (d) {
       var nm = dname(d, pm);
-      return ['<div class="cell-main">' + av(nm) + '<div><div class="t">' + esc(nm) + '</div><div class="s num">' + dcode(d) + '</div></div></div>', esc(d.pickup_mode || '—'), '<span class="num">' + fmt(dpieces(d)) + '</span> قطعة', esc(dcat(d)), pill(d.status), '<span class="muted tiny">' + day(d.created_at) + '</span>'];
+      return ['<div class="cell-main">' + av(nm) + '<div><div class="t">' + esc(nm) + '</div><div class="s num">' + dcode(d) + '</div></div></div>', esc(d.pickup_mode || '—'), '<span class="num">' + fmt(dpieces(d)) + '</span> ' + arLabel(dpieces(d), 'pieces'), esc(dcat(d)), pill(d.status), '<span class="muted tiny">' + day(d.created_at) + '</span>'];
     });
   }
   var DH = ['المتبرع', 'طريقة التسليم', 'الكمية', 'الفئة', 'الحالة', 'التاريخ'];
@@ -249,6 +249,23 @@
   function ageFromBirth(d) { if (!d) return null; var b = new Date(d), n = new Date(); var a = n.getFullYear() - b.getFullYear(); var m = n.getMonth() - b.getMonth(); if (m < 0 || (m === 0 && n.getDate() < b.getDate())) a--; return a >= 0 ? a : null; }
   function ageLabel(k) { var a = k.birth_date ? ageFromBirth(k.birth_date) : (k.age_years == null ? null : Number(k.age_years)); if (a == null) return 'العمر غير مسجل'; return a + ' سنة' + (k.birth_date ? ' · ' + day(k.birth_date) : ''); }
 
+  var PLURAL = {
+    kids: { one: 'طفل واحد', two: 'طفلان', few: 'أطفال', many: 'طفلاً', labels: ['طفل', 'طفلان', 'أطفال', 'طفلاً'] },
+    members: { one: 'فرد واحد', two: 'فردان', few: 'أفراد', many: 'فرداً', labels: ['فرد', 'فردان', 'أفراد', 'فرداً'] },
+    pieces: { one: 'قطعة واحدة', two: 'قطعتان', few: 'قطع', many: 'قطعة', labels: ['قطعة', 'قطعتان', 'قطع', 'قطعة'] },
+    donations: { one: 'تبرع واحد', two: 'تبرعان', few: 'تبرعات', many: 'تبرعاً', labels: ['تبرع', 'تبرعان', 'تبرعات', 'تبرعاً'] }
+  };
+  function pluralSlot(n) { n = Math.abs(Number(n) || 0); if (n === 1) return 0; if (n === 2) return 1; if (n >= 3 && n <= 10) return 2; return 3; }
+  function arCount(n, kind) {
+    n = Number(n) || 0; var f = PLURAL[kind]; if (!f) return fmt(n);
+    if (n === 0) return 'لا يوجد ' + f.few;
+    if (n === 1) return f.one;
+    if (n === 2) return f.two;
+    return fmt(n) + ' ' + (n <= 10 ? f.few : f.many);
+  }
+  function arLabel(n, kind) { var f = PLURAL[kind]; if (!f) return ''; return Number(n) === 0 ? f.few : f.labels[pluralSlot(n)]; }
+  function arVerb(n, one, many) { return Number(n) === 1 ? one : many; }
+
   /* ===================== SCREENS ===================== */
   var S = {};
   var LOW = 20;
@@ -274,7 +291,7 @@
       card('التبرعات على مدار 12 شهر', monthBars(don), '', '<span class="tiny muted">● تبرعات &nbsp; <span style="color:#A3B5A8">●</span> تسليمات</span>') + '</div>';
     var al = [];
     var low = inv.filter(function (x) { return Number(x.quantity) < Number(x.min_quantity || LOW); });
-    if (low.length) al.push(['box', 'مخزون منخفض: ' + esc((low[0].subcategory || low[0].category) + ' ' + (low[0].age_group || '')), 'متبقي ' + fmt(low[0].quantity) + ' قطعة' + (low.length > 1 ? ' و' + (low.length - 1) + ' أصناف أخرى' : ''), '', 'inventory']);
+    if (low.length) al.push(['box', 'مخزون منخفض: ' + esc((low[0].subcategory || low[0].category) + ' ' + (low[0].age_group || '')), 'متبقي ' + arCount(low[0].quantity, 'pieces') + (low.length > 1 ? ' و' + (low.length - 1) + ' أصناف أخرى' : ''), '', 'inventory']);
     var pf = fam.filter(function (f) { return f.status === 'قيد التحقق'; }).length;
     if (pf && sa) al.push(['clock', pf + ' أسر في انتظار التوثيق', 'تحتاج مراجعة', 'warn', 'families']);
     var pd = don.filter(function (d) { return d.status === 'قيد المراجعة'; }).length;
@@ -325,7 +342,7 @@
       acts = (d.status === 'قيد المراجعة' || d.status === 'تم الاستلام' ? btn('رفض', 'ghost', 'x', 'data-act="don-status" data-id="' + d.id + '" data-status="مرفوض"') : '') + btn(d.status === 'قيد المراجعة' || d.status === 'تم الاستلام' ? 'قبول وإضافة للمخزون' : 'نقل إلى: ' + NEXT[d.status], 'primary', 'check', 'data-act="don-status" data-id="' + d.id + '" data-status="' + (NEXT[d.status] || '') + '"');
     }
     return head('تبرع ' + dcode(d), esc(dcat(d)) + ' · ' + day(d.created_at), acts) +
-      '<div class="detail-grid"><div class="side-col">' + info + '</div><div class="side-col">' + card('رحلة التبرع', tl) + card('القطع في التبرع', itemsHtml, fmt(dpieces(d)) + ' قطعة') + picHtml + notes + '</div></div>';
+      '<div class="detail-grid"><div class="side-col">' + info + '</div><div class="side-col">' + card('رحلة التبرع', tl) + card('القطع في التبرع', itemsHtml, fmt(dpieces(d)) + ' ' + arLabel(dpieces(d), 'pieces')) + picHtml + notes + '</div></div>';
   };
 
   var AGES = ['0-2', '3-5', '6-8', '9-12', '13-16'];
@@ -381,10 +398,10 @@
     var acts = x.status === 'موثّقة' ? '' : btn('رفض', 'ghost', 'x', 'data-act="fam-status" data-id="' + x.id + '" data-status="مرفوضة"') + btn('توثيق الأسرة', 'primary', 'shield', 'data-act="fam-status" data-id="' + x.id + '" data-status="موثّقة"');
     return head(esc(x.head_name || 'أسرة'), esc((x.code || '') + ' · ' + (x.area || '')), acts) +
       '<div class="detail-grid"><div class="side-col"><section class="card profile-card"><div class="profile-top"><span class="av">' + esc((x.head_name || 'أ').charAt(0)) + '</span><div><div class="strong">' + esc(x.head_name) + '</div><div class="tiny muted">ربّ/ة الأسرة</div></div></div>' +
-      '<div class="profile-stats"><div><div class="v num">' + (x.members_count == null ? '—' : fmt(x.members_count)) + '</div><div class="l">أفراد</div></div><div><div class="v num">' + kids.length + '</div><div class="l">أطفال</div></div><div><div class="v num">' + done + '/5</div><div class="l">توثيق</div></div></div>' +
+      '<div class="profile-stats"><div><div class="v num">' + (x.members_count == null ? '—' : fmt(x.members_count)) + '</div><div class="l">' + arLabel(x.members_count, 'members') + '</div></div><div><div class="v num">' + kids.length + '</div><div class="l">' + arLabel(kids.length, 'kids') + '</div></div><div><div class="v num">' + done + '/5</div><div class="l">توثيق</div></div></div>' +
       '<div class="info-list"><div class="row"><span class="k">الهاتف</span><span class="v num" dir="ltr">' + esc(x.phone || '—') + '</span></div><div class="row"><span class="k">البريد</span><span class="v" dir="ltr">' + esc(x.email || '—') + '</span></div><div class="row"><span class="k">العنوان</span><span class="v">' + esc(x.address || x.area || '—') + '</span></div><div class="row"><span class="k">مستوى الدخل</span><span class="v">' + esc(x.income_level || '—') + '</span></div><div class="row"><span class="k">الحالة</span>' + pill(x.status) + '</div></div></section>' +
       '<div class="privacy-card"><h4>' + ic('shield', 14) + 'خصوصية الأسرة</h4><p>بيانات الأسرة لا تظهر للمتبرعين. تُستخدم فقط للتوثيق وتحديد المقاسات.</p></div></div>' +
-      '<div class="side-col">' + card('الأطفال', kc, kids.length + ' أطفال', btn('إضافة طفل', 'ghost', 'plus', 'data-act="child-add" data-family="' + x.id + '"')) + card('قائمة التوثيق', cl, done + ' من 5') + '</div></div>';
+      '<div class="side-col">' + card('الأطفال', kc, arCount(kids.length, 'kids'), btn('إضافة طفل', 'ghost', 'plus', 'data-act="child-add" data-family="' + x.id + '"')) + card('قائمة التوثيق', cl, done + ' من 5') + '</div></div>';
   };
 
   S.staff = async function () {
@@ -549,7 +566,7 @@
     var withDon = list.filter(function (x) { return x.n > 0; }).length;
     var active = list.filter(function (x) { return x.p.is_active !== false; }).length;
     return head('المتبرعون', 'كل من سجّل كمتبرع، ومن تبرع فعلًا', btn('تصدير', 'ghost', 'down', 'data-act="export" data-what="donors"')) +
-      kpis([['المتبرعون', fmt(list.length), '', 'users'], ['نشطون', fmt(active), '', 'check'], ['تبرعوا فعلًا', fmt(withDon), '', 'gift'], ['لم يتبرعوا بعد', fmt(list.length - withDon), 'بانتظار أول تبرع', 'clock']]) +
+      kpis([['المتبرعون', fmt(list.length), '', 'users'], ['نشطون', fmt(active), '', 'check'], ['تبرعوا فعلًا', fmt(withDon), '', 'gift'], [arVerb(list.length - withDon, 'لم يتبرع بعد', 'لم يتبرعوا بعد'), fmt(list.length - withDon), 'بانتظار أول تبرع', 'clock']]) +
       card('قائمة المتبرعين', list.length ? table(['المتبرع', 'البريد', 'الهاتف', 'المدينة', 'التبرعات', 'القطع', 'آخر تبرع'], list.map(function (x) {
         var nm = pname(x.p) || 'متبرع';
         return ['<div class="cell-main">' + av(nm) + '<div><div class="t">' + esc(nm) + '</div>' + (x.p.is_active === false ? '<div class="s">موقوف</div>' : '') + '</div></div>',
