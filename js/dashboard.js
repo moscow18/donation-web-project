@@ -74,9 +74,9 @@
   var TITLES = {
     home:'الرئيسية',donations:'التبرعات',donation:'تفاصيل التبرع',inventory:'المخزون',families:'الأسر',family:'ملف الأسرة',
     staff:'الموظفون',centers:'المراكز',supervisors:'المشرفون',ratings:'التقييمات',reports:'التقارير',
-    needs:'طلبات الاحتياجات',shipments:'الشحنات','new-shipment':'شحنة جديدة',donors:'المتبرعين',beneficiaries:'المستفيدين',settings:'الإعدادات',analytics:'تحليل المراكز'
+    needs:'طلبات الاحتياجات',shipments:'الشحنات','new-shipment':'شحنة جديدة',donors:'المتبرعين',beneficiaries:'المستفيدين',settings:'الإعدادات',analytics:'تحليل المراكز',center:'تفاصيل المركز'
   };
-  var PARENT = { donation:'donations', family:'families', 'new-shipment':'shipments' };
+  var PARENT = { donation:'donations', family:'families', 'new-shipment':'shipments', center:'centers' };
 
   function head(title, sub, actions) {
     var parent = PARENT[state.screen];
@@ -205,6 +205,19 @@
     });
   }
   var DH = ['المتبرع', 'طريقة التسليم', 'الكمية', 'الفئة', 'الحالة', 'التاريخ'];
+  // A donation is "reviewing" before a decision, "rejected" if refused, and "arrived"
+  // for every post-decision state. Anything that is neither is counted as arrived so the
+  // three groups always add up to the total shown on the center card.
+  var ARRIVED = ['تم الاستلام', 'في المخزون', 'محجوزة', 'تم التسليم'];
+  function donGroups(list) {
+    var g = { review: [], arrived: [], rejected: [], all: list || [] };
+    (list || []).forEach(function (d) {
+      if (d.status === 'قيد المراجعة') g.review.push(d);
+      else if (d.status === 'مرفوض' || d.status === 'مرفوضة') g.rejected.push(d);
+      else g.arrived.push(d);
+    });
+    return g;
+  }
 
   /* ---------- shell ---------- */
   function shell() {
@@ -426,8 +439,8 @@
   };
 
   S.centers = async function () {
-    var r = await Promise.all([sel('centers', { order: 'created_at' }), sel('inventory'), sel('profiles'), safeSel('warehouses')]);
-    var cen = r[0], inv = r[1], pr = r[2], wh = r[3];
+    var r = await Promise.all([sel('centers', { order: 'created_at' }), sel('inventory'), sel('profiles'), safeSel('warehouses'), sel('donations', { order: 'created_at', limit: 1000 })]);
+    var cen = r[0], inv = r[1], pr = r[2], wh = r[3], don = r[4];
     var cards = cen.length ? '<div class="centers">' + cen.map(function (c) {
       var q = inv.filter(function (x) { return x.center_id === c.id; }).reduce(function (a, x) { return a + Number(x.quantity || 0); }, 0);
       var staff = pr.filter(function (p) { return p.center_id === c.id; }).length;
@@ -435,17 +448,47 @@
       var mgr = w && w.manager_id ? pname(pr.filter(function (p) { return p.id === w.manager_id; })[0]) : '';
       var sup = pr.filter(function (p) { return p.center_id === c.id && p.role === 'supervisor'; })[0];
       var cap = Number(c.capacity || 0), pc = cap ? Math.min(100, Math.round(q * 100 / cap)) : 0, k = pc > 85 ? 'red' : pc > 70 ? 'warn' : '';
-      return '<div class="center"><div class="hd">' + av(c.name, 1) + '<span class="nm">' + esc(c.name) + '</span>' + (c.active === false ? '<span class="pill pill-mut">موقوف</span>' : (pc > 85 ? '<span class="pill pill-red">شبه ممتلئ</span>' : '<span class="pill pill-ok">متاح</span>')) + '</div>' +
+      var cg = donGroups(don.filter(function (d) { return d.center_id === c.id; }));
+      return '<div class="center" data-go="center/' + c.id + '" style="cursor:pointer"><div class="hd">' + av(c.name, 1) + '<span class="nm">' + esc(c.name) + '</span>' + (c.active === false ? '<span class="pill pill-mut">موقوف</span>' : (pc > 85 ? '<span class="pill pill-red">شبه ممتلئ</span>' : '<span class="pill pill-ok">متاح</span>')) + '</div>' +
         '<div class="st"><div><div class="v num">' + fmt(q) + '</div><div class="l">قطعة</div></div><div><div class="v num">' + staff + '</div><div class="l">موظفين</div></div><div><div class="v num">' + fmt(cap) + '</div><div class="l">السعة</div></div></div>' +
         '<div class="cap"><span>الإشغال</span><b class="num">' + pc + '%</b></div><div class="track"><i class="' + k + '" style="width:' + pc + '%"></i></div><div class="tiny muted" style="margin-top:9px">' + esc(c.area || c.address || '') + '</div>' +
         '<div class="info-list" style="margin-top:8px;border-top:1px solid var(--line);padding-top:8px">' +
           '<div class="row"><span class="k">المخزن</span><span class="v">' + esc(w ? w.name : '—') + '</span></div>' +
           '<div class="row"><span class="k">مسؤول المخزن</span><span class="v">' + esc(mgr || '—') + '</span></div>' +
           '<div class="row"><span class="k">المشرف</span><span class="v">' + esc(sup ? pname(sup) : '—') + '</span></div>' +
+        '</div>' +
+        '<div class="st" style="border-top:1px solid var(--line);padding-top:10px;margin-top:2px">' +
+          '<div><div class="v num">' + fmt(cg.review.length) + '</div><div class="l">قيد المراجعة</div></div>' +
+          '<div><div class="v num">' + fmt(cg.arrived.length) + '</div><div class="l">وصل</div></div>' +
+          '<div><div class="v num">' + fmt(cg.rejected.length) + '</div><div class="l">مرفوض</div></div>' +
         '</div></div>';
     }).join('') + '</div>' : empty('لا توجد مراكز', 'أضف أول مركز من الزر أعلاه');
+    var none = don.filter(function (d) { return !d.center_id; });
+    var note = none.length ? '<div style="margin-top:14px">' + card('تبرعات بدون مركز', '<div class="page-sub" style="margin:0">' + fmt(none.length) + ' تبرع لم يُربط بمركز بعد، ولا يظهر داخل أي مركز حتى يستلمه أحدهم.</div>', '', btn('عرضها', 'ghost', '', 'data-go="donations"')) + '</div>' : '';
     return head('المراكز', 'مراكز الاستلام والتوزيع', btn('إضافة مركز', 'primary', 'plus', 'data-act="center-add"')) +
-      kpis([['مراكز', fmt(cen.length), '', 'pin'], ['نشطة', fmt(cen.filter(function (c) { return c.active !== false; }).length), '', 'check'], ['إجمالي القطع', fmt(inv.reduce(function (a, x) { return a + Number(x.quantity || 0); }, 0)), '', 'box'], ['السعة الكلية', fmt(cen.reduce(function (a, c) { return a + Number(c.capacity || 0); }, 0)), '', 'list']]) + cards;
+      kpis([['مراكز', fmt(cen.length), '', 'pin'], ['نشطة', fmt(cen.filter(function (c) { return c.active !== false; }).length), '', 'check'], ['إجمالي القطع', fmt(inv.reduce(function (a, x) { return a + Number(x.quantity || 0); }, 0)), '', 'box'], ['السعة الكلية', fmt(cen.reduce(function (a, c) { return a + Number(c.capacity || 0); }, 0)), '', 'list']]) + cards + note;
+  };
+
+  S.center = async function () {
+    var id = state.arg;
+    var r = await Promise.all([sel('centers'), sel('donations', { order: 'created_at', limit: 1000 }), sel('profiles'), safeSel('warehouses')]);
+    var cen = r[0], don = r[1], pr = r[2], wh = r[3];
+    var c = cen.filter(function (x) { return x.id === id; })[0];
+    if (!c) throw new Error('المركز غير موجود');
+    var mine = don.filter(function (d) { return d.center_id === id; });
+    var g = donGroups(mine);
+    var pcs = mine.reduce(function (a, d) { return a + dpieces(d); }, 0);
+    var w = wh.filter(function (x) { return x.center_id === c.id; })[0] || null;
+    var mgr = w && w.manager_id ? pname(pr.filter(function (p) { return p.id === w.manager_id; })[0]) : '';
+    var sup = pr.filter(function (p) { return p.center_id === c.id && p.role === 'supervisor'; })[0];
+    var f = state.f.center || 'الكل';
+    var map = { 'الكل': g.all, 'قيد المراجعة': g.review, 'وصل': g.arrived, 'مرفوض': g.rejected };
+    var list = map[f] || g.all;
+    var sub = [c.area || c.address, w ? 'المخزن: ' + w.name : null, mgr ? 'مسؤول المخزن: ' + mgr : null, sup ? 'المشرف: ' + pname(sup) : null].filter(Boolean).join(' · ');
+    var brk = ARRIVED.map(function (st) { var n = g.arrived.filter(function (d) { return d.status === st; }).length; return n ? st + ' ' + fmt(n) : null; }).filter(Boolean).join(' · ') || 'لا يوجد واصل بعد';
+    return head(c.name, sub, btn('تحليل المركز', 'ghost', 'chart', 'data-go="analytics/' + c.id + '"')) +
+      kpis([['كل التبرعات', fmt(g.all.length), fmt(pcs) + ' قطعة', 'gift'], ['قيد المراجعة', fmt(g.review.length), 'تحتاج قراراً', 'clock'], ['وصل', fmt(g.arrived.length), brk, 'check'], ['مرفوض', fmt(g.rejected.length), 'تبرعات مرفوضة', 'x']]) +
+      card('تبرعات المركز', '<div style="margin-bottom:12px">' + tabsF(['الكل', 'قيد المراجعة', 'وصل', 'مرفوض'], f, 'center') + '</div>' + (list.length ? table(DH, donationRows(list, profMap(pr)), list.map(function (d) { return '#/donation/' + d.id; })) + pager(list.length, g.all.length) : empty('لا توجد تبرعات في هذا التصنيف')), f);
   };
 
   S.supervisors = async function () {
