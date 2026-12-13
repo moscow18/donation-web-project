@@ -246,6 +246,9 @@
     var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name + '.csv'; document.body.appendChild(a); a.click(); a.remove();
   }
 
+  function ageFromBirth(d) { if (!d) return null; var b = new Date(d), n = new Date(); var a = n.getFullYear() - b.getFullYear(); var m = n.getMonth() - b.getMonth(); if (m < 0 || (m === 0 && n.getDate() < b.getDate())) a--; return a >= 0 ? a : null; }
+  function ageLabel(k) { var a = k.birth_date ? ageFromBirth(k.birth_date) : (k.age_years == null ? null : Number(k.age_years)); if (a == null) return 'العمر غير مسجل'; return a + ' سنة' + (k.birth_date ? ' · ' + day(k.birth_date) : ''); }
+
   /* ===================== SCREENS ===================== */
   var S = {};
   var LOW = 20;
@@ -363,7 +366,17 @@
     if (!x) return head('ملف الأسرة', '', '') + empty('لم يتم العثور على الأسرة');
     var kids = await safeSel('family_children', { eq: [['family_id', x.id]] });
     var done = CHECKS.filter(function (c) { return x[c[0]]; }).length;
-    var kc = kids.length ? '<div class="kids">' + kids.map(function (k) { return '<div class="kid"><div class="hd">' + av(k.name || 'ط') + '<div><div class="t strong">' + esc(k.name) + '</div><div class="tiny muted">' + esc(k.age_years) + ' سنة</div></div></div><div class="kv"><span>الجنس</span><b>' + esc(k.gender || '—') + '</b></div><div class="kv"><span>المقاس</span><b>' + esc(k.size_label || '—') + '</b></div></div>'; }).join('') + '</div>' : '<div class="page-sub">لا يوجد أطفال مسجلون.</div>';
+    var kc = kids.length ? '<div class="kids">' + kids.map(function (k) {
+      return '<div class="kid"><div class="hd">' + av(k.name || 'ط') + '<div><div class="t strong">' + esc(k.name) + '</div><div class="tiny muted">' + esc(ageLabel(k)) + '</div></div></div>' +
+        '<div class="kv"><span>الجنس</span><b>' + esc(k.gender || '—') + '</b></div>' +
+        '<div class="kv"><span>المقاس</span><b>' + esc(k.size_label || '—') + '</b></div>' +
+        '<div class="kv"><span>شهادة الميلاد</span><b>' + (k.birth_certificate ? 'مسجلة' : 'غير مسجلة') + '</b></div>' +
+        '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">' +
+          '<button class="btn btn-sm btn-ghost" data-act="child-cert" data-id="' + k.id + '" data-val="' + (k.birth_certificate ? '0' : '1') + '">' + (k.birth_certificate ? 'إلغاء الشهادة' : 'تسجيل الشهادة') + '</button>' +
+          '<button class="btn btn-sm btn-ghost" data-act="child-edit" data-id="' + k.id + '" data-family="' + x.id + '">تعديل</button>' +
+          '<button class="btn btn-sm btn-ghost" data-act="child-del" data-id="' + k.id + '">حذف</button>' +
+        '</div></div>';
+    }).join('') + '</div>' : '<div class="page-sub">لا يوجد أطفال مسجلون.</div>';
     var cl = '<div class="checklist">' + CHECKS.map(function (c) { return '<div class="check' + (x[c[0]] ? ' done' : '') + '" data-act="fam-check" data-id="' + x.id + '" data-field="' + c[0] + '" data-val="' + (x[c[0]] ? '0' : '1') + '" style="cursor:pointer"><span class="bx">' + (x[c[0]] ? ic('check', 10, 3) : '') + '</span>' + c[1] + '</div>'; }).join('') + '</div>';
     var acts = x.status === 'موثّقة' ? '' : btn('رفض', 'ghost', 'x', 'data-act="fam-status" data-id="' + x.id + '" data-status="مرفوضة"') + btn('توثيق الأسرة', 'primary', 'shield', 'data-act="fam-status" data-id="' + x.id + '" data-status="موثّقة"');
     return head(esc(x.head_name || 'أسرة'), esc((x.code || '') + ' · ' + (x.area || '')), acts) +
@@ -371,7 +384,7 @@
       '<div class="profile-stats"><div><div class="v num">' + (x.members_count == null ? '—' : fmt(x.members_count)) + '</div><div class="l">أفراد</div></div><div><div class="v num">' + kids.length + '</div><div class="l">أطفال</div></div><div><div class="v num">' + done + '/5</div><div class="l">توثيق</div></div></div>' +
       '<div class="info-list"><div class="row"><span class="k">الهاتف</span><span class="v num" dir="ltr">' + esc(x.phone || '—') + '</span></div><div class="row"><span class="k">البريد</span><span class="v" dir="ltr">' + esc(x.email || '—') + '</span></div><div class="row"><span class="k">العنوان</span><span class="v">' + esc(x.address || x.area || '—') + '</span></div><div class="row"><span class="k">مستوى الدخل</span><span class="v">' + esc(x.income_level || '—') + '</span></div><div class="row"><span class="k">الحالة</span>' + pill(x.status) + '</div></div></section>' +
       '<div class="privacy-card"><h4>' + ic('shield', 14) + 'خصوصية الأسرة</h4><p>بيانات الأسرة لا تظهر للمتبرعين. تُستخدم فقط للتوثيق وتحديد المقاسات.</p></div></div>' +
-      '<div class="side-col">' + card('الأطفال', kc, kids.length + ' أطفال') + card('قائمة التوثيق', cl, done + ' من 5') + '</div></div>';
+      '<div class="side-col">' + card('الأطفال', kc, kids.length + ' أطفال', btn('إضافة طفل', 'ghost', 'plus', 'data-act="child-add" data-family="' + x.id + '"')) + card('قائمة التوثيق', cl, done + ' من 5') + '</div></div>';
   };
 
   S.staff = async function () {
@@ -516,13 +529,37 @@
   };
 
   S.donors = async function () {
-    var r = await Promise.all([sel('donations', { order: 'created_at', limit: 1000 }), sel('profiles')]);
-    var pm = profMap(r[1]), g = {};
-    r[0].forEach(function (d) { var k = d.donor_id || d.user_id || d.donor_name || d.id; g[k] = g[k] || { k: k, n: 0, p: 0, last: d.created_at, d: d }; g[k].n++; g[k].p += dpieces(d); if (d.created_at > g[k].last) g[k].last = d.created_at; });
-    var list = Object.keys(g).map(function (k) { return g[k]; }).sort(function (a, b) { return b.p - a.p; });
-    return head('المتبرعين', 'كل من تبرع عبر Sotra', btn('تصدير', 'ghost', 'down', 'data-act="export" data-what="donors"')) +
-      kpis([['المتبرعون', fmt(list.length), '', 'users'], ['تبرعات', fmt(r[0].length), '', 'gift'], ['متكررون', fmt(list.filter(function (x) { return x.n > 1; }).length), '', 'star'], ['متوسط القطع', list.length ? (r[0].reduce(function (a, d) { return a + dpieces(d); }, 0) / (r[0].length || 1)).toFixed(1) : '0', 'لكل تبرع', 'box']]) +
-      card('قائمة المتبرعين', list.length ? table(['المتبرع', 'التبرعات', 'القطع', 'آخر تبرع'], list.map(function (x) { var nm = dname(x.d, pm); return ['<div class="cell-main">' + av(nm) + '<div class="t">' + esc(nm) + '</div></div>', '<span class="num">' + x.n + '</span>', '<span class="num">' + fmt(x.p) + '</span>', '<span class="muted tiny">' + day(x.last) + '</span>']; })) + pager(list.length, list.length) : empty('لا يوجد متبرعون بعد'));
+    var r = await Promise.all([sel('profiles'), sel('donations', { order: 'created_at', limit: 2000 })]);
+    var pm = profMap(r[0]), don = r[1], agg = {};
+    don.forEach(function (d) {
+      var k = d.donor_id || d.user_id || ('name:' + (d.donor_name || ''));
+      agg[k] = agg[k] || { n: 0, p: 0, last: null };
+      agg[k].n++; agg[k].p += dpieces(d);
+      if (!agg[k].last || String(d.created_at) > String(agg[k].last)) agg[k].last = d.created_at;
+    });
+    var list = r[0].filter(function (p) { return p.role === 'donor'; }).map(function (p) {
+      var a = agg[p.id] || { n: 0, p: 0, last: null };
+      return { p: p, n: a.n, pcs: a.p, last: a.last };
+    });
+    Object.keys(agg).forEach(function (k) {
+      if (pm[k] || k.indexOf('name:') !== 0) return;
+      list.push({ p: { full_name: k.slice(5), email: '', phone: '', city: '' }, n: agg[k].n, pcs: agg[k].p, last: agg[k].last });
+    });
+    list.sort(function (a, b) { return b.pcs - a.pcs; });
+    var withDon = list.filter(function (x) { return x.n > 0; }).length;
+    var active = list.filter(function (x) { return x.p.is_active !== false; }).length;
+    return head('المتبرعون', 'كل من سجّل كمتبرع، ومن تبرع فعلًا', btn('تصدير', 'ghost', 'down', 'data-act="export" data-what="donors"')) +
+      kpis([['المتبرعون', fmt(list.length), '', 'users'], ['نشطون', fmt(active), '', 'check'], ['تبرعوا فعلًا', fmt(withDon), '', 'gift'], ['لم يتبرعوا بعد', fmt(list.length - withDon), 'بانتظار أول تبرع', 'clock']]) +
+      card('قائمة المتبرعين', list.length ? table(['المتبرع', 'البريد', 'الهاتف', 'المدينة', 'التبرعات', 'القطع', 'آخر تبرع'], list.map(function (x) {
+        var nm = pname(x.p) || 'متبرع';
+        return ['<div class="cell-main">' + av(nm) + '<div><div class="t">' + esc(nm) + '</div>' + (x.p.is_active === false ? '<div class="s">موقوف</div>' : '') + '</div></div>',
+          '<span class="muted tiny" dir="ltr">' + esc(x.p.email || '—') + '</span>',
+          '<span class="num" dir="ltr">' + esc(x.p.phone || '—') + '</span>',
+          esc(x.p.city || '—'),
+          '<span class="num">' + fmt(x.n) + '</span>',
+          '<span class="num">' + fmt(x.pcs) + '</span>',
+          '<span class="muted tiny">' + (x.last ? day(x.last) : '—') + '</span>'];
+      })) + pager(list.length, list.length) : empty('لا يوجد متبرعون بعد'));
   };
 
   S.beneficiaries = async function () {
@@ -569,6 +606,47 @@
   ACT['fam-status'] = async function (el) {
     var p = { status: el.dataset.status }; if (p.status === 'موثّقة') { p.verified_by = state.uid; p.verified_at = new Date().toISOString(); }
     await mut(sb.from('families').update(p).eq('id', el.dataset.id)); toast('تم تحديث حالة الأسرة'); await render();
+  };
+  function childForm(familyId, child) {
+    var c = child || {};
+    openModal(child ? 'تعديل بيانات الطفل' : 'إضافة طفل',
+      fld('c-name', 'اسم الطفل', 'text', 'الاسم', c.name) +
+      '<div class="two">' + fld('c-birth', 'تاريخ الميلاد', 'date', '', c.birth_date) + sfld('c-gender', 'الجنس', [['ولد', 'ولد'], ['بنت', 'بنت']], c.gender) + '</div>' +
+      '<div class="two">' + fld('c-size', 'المقاس', 'text', 'مثال: 4 سنوات', c.size_label) + sfld('c-cert', 'شهادة الميلاد', [['0', 'غير مسجلة'], ['1', 'مسجلة']], c.birth_certificate ? '1' : '0') + '</div>',
+      child ? 'حفظ' : 'إضافة', async function () {
+        var name = V('c-name'); if (!name) throw new Error('اكتب اسم الطفل');
+        var bd = V('c-birth') || null;
+        var rec = { name: name, birth_date: bd, age_years: bd ? ageFromBirth(bd) : null, gender: V('c-gender') || null, size_label: V('c-size') || null, birth_certificate: V('c-cert') === '1' };
+        if (child) {
+          await mut(sb.from('family_children').update(rec).eq('id', child.id));
+          toast('تم حفظ بيانات الطفل');
+        } else {
+          rec.family_id = familyId;
+          await mut(sb.from('family_children').insert(rec));
+          var kids = await safeSel('family_children', { eq: [['family_id', familyId]] });
+          var fam = await one('families', familyId);
+          var need = kids.length + 1;
+          if (fam && (fam.members_count == null || Number(fam.members_count) < need)) {
+            await mut(sb.from('families').update({ members_count: need }).eq('id', familyId));
+          }
+          toast('تمت إضافة الطفل');
+        }
+      });
+  }
+  ACT['child-add'] = function (el) { childForm(el.dataset.family, null); };
+  ACT['child-edit'] = async function (el) {
+    var r = await sb.from('family_children').select('*').eq('id', el.dataset.id).maybeSingle();
+    if (r && r.data) childForm(el.dataset.family, r.data);
+  };
+  ACT['child-cert'] = async function (el) {
+    await mut(sb.from('family_children').update({ birth_certificate: el.dataset.val === '1' }).eq('id', el.dataset.id));
+    toast('تم تحديث شهادة الميلاد'); await render();
+  };
+  ACT['child-del'] = function (el) {
+    openModal('حذف طفل', '<p class="page-sub">سيتم حذف بيانات هذا الطفل من الأسرة، ولا يمكن الرجوع بعد الحفظ.</p>', 'حذف', async function () {
+      await mut(sb.from('family_children').delete().eq('id', el.dataset.id));
+      toast('تم حذف الطفل');
+    });
   };
   ACT['notif-read'] = async function (el) {
     var id = el.dataset.id; if (!id) return;
@@ -644,7 +722,10 @@
   function allowed(s) {
     if (s === 'settings') return true;
     var base = PARENT[s] || s;
-    return NAV[state.role].some(function (g) { return g[1].some(function (i) { return i[0] === base || i[0] === s; }); });
+    var groups = NAV[state.role] || [];
+    var has = function (key) { return groups.some(function (g) { return g[1].some(function (i) { return i[0] === key; }); }); };
+    // a family file opens from the beneficiaries screen too
+    return has(base) || has(s) || (base === 'families' && has('beneficiaries'));
   }
   var renderSeq = 0;
   function skLine(w, h, extra) { return '<div class="sk sk-line ' + (w || '') + (h ? ' ' + h : '') + '"' + (extra ? ' style="' + extra + '"' : '') + '></div>'; }
