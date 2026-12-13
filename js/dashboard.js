@@ -58,11 +58,11 @@
       ['المجتمع', [['donors','المتبرعين','users'],['beneficiaries','المستفيدين','heart']]],
       ['التحليلات', [['analytics','تحليل مركزك','chart']]]
     ],
-    staff_head: [
+    center_head: [
       ['', [['home','الرئيسية','home']]],
       ['العمليات', [['needs','طلبات الاحتياجات','list'],['shipments','الشحنات','truck'],['donations','التبرعات','gift'],['inventory','المخزون','box']]],
       ['المجتمع', [['donors','المتبرعين','users'],['beneficiaries','المستفيدين','heart']]],
-      ['التحليلات', [['analytics','تحليل المراكز','chart'],['reports','التقارير','doc']]]
+      ['التحليلات', [['analytics','تحليل مركزك','chart'],['reports','التقارير','doc']]]
     ],
     supervisor: [
       ['', [['home','الرئيسية','home']]],
@@ -111,7 +111,7 @@
   };
   function pill(k) { return '<span class="pill pill-' + (SC[k] || 'mut') + '"><i></i>' + esc(k || '—') + '</span>'; }
   var sb = null;
-  var ROLE_AR = { super_admin: 'مشرف عام', supervisor: 'مشرف', admin: 'مسؤول مخزن', staff_head: 'كبير موظفين', warehouse_admin: 'مسؤول مخزن', employee: 'موظف', donor: 'متبرع', beneficiary: 'مستفيد' };
+  var ROLE_AR = { super_admin: 'مشرف عام', supervisor: 'مشرف', admin: 'مسؤول مخزن', center_head: 'كبير مركز', warehouse_admin: 'مسؤول مخزن', employee: 'موظف', donor: 'متبرع', beneficiary: 'مستفيد' };
   var DAYS_AR = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 
   function isMissing(e) { return e && (e.code === 'PGRST205' || e.code === '42P01' || /schema cache|does not exist|Could not find/i.test(e.message || '')); }
@@ -221,7 +221,7 @@
       '<nav class="nav">' + nav + '</nav>' +
       '<div class="foot"><button class="nav-item" data-go="settings">' + ic('gear') + '<span>الإعدادات</span></button>' +
       '<button class="nav-item" id="logout">' + ic('out') + '<span>تسجيل الخروج</span></button>' +
-      '<div class="user-card"><span class="av">' + esc(state.name.charAt(0)) + '</span><div><div class="nm">' + esc(state.name) + '</div><div class="sb">' + esc(sa ? 'كل المراكز' : (state.centerName || 'مركز واحد')) + '</div></div></div></div>';
+      '<div class="user-card"><span class="av">' + esc(state.name.charAt(0)) + '</span><div><div class="nm">' + esc(state.name) + '</div><div class="sb">' + esc(sa ? 'كل المراكز' : (state.centerName || (state.role === 'center_head' ? 'بدون مركز' : 'مركز واحد'))) + '</div></div></div></div>';
     var now = new Date();
     document.getElementById('topbar').innerHTML =
       '<button class="tb-icon menu-btn" id="menu-btn" aria-label="القائمة">' + ic('menu', 18) + '</button><div class="tb-spacer"></div>' +
@@ -271,7 +271,7 @@
   }
   function arLabel(n, kind) { var f = PLURAL[kind]; if (!f) return ''; return Number(n) === 0 ? f.few : f.labels[pluralSlot(n)]; }
   function arVerb(n, one, many) { return Number(n) === 1 ? one : many; }
-  function allCenters() { return state.role === 'super_admin' || state.role === 'staff_head'; }
+  function allCenters() { return state.role === 'super_admin'; }
 
   /* ===================== SCREENS ===================== */
   var S = {};
@@ -280,13 +280,14 @@
   S.home = async function () {
     var sa = state.role === 'super_admin';
     var all = allCenters();
+    var noCenter = state.role === 'center_head' && !state.center;
     var r = await Promise.all([sel('donations', { order: 'created_at', limit: 1000 }), sel('families'), sel('centers'), sel('ratings'), sel('inventory'), sel('needs_requests'), sel('profiles')]);
     var don = r[0], fam = r[1], cen = r[2], rat = r[3], inv = r[4], needs = r[5], pm = profMap(r[6]);
     var pieces = don.reduce(function (a, d) { return a + dpieces(d); }, 0);
     var delivered = don.filter(function (d) { return d.status === 'تم التسليم'; }).reduce(function (a, d) { return a + dpieces(d); }, 0);
     var famOk = fam.filter(function (f) { return f.status === 'موثّقة'; }).length;
     var cenOk = cen.filter(function (c) { return c.active !== false; }).length;
-    var greet = '<div class="page-head"><div><div class="page-title">صباح الخير، ' + esc(state.name.split(' ')[0]) + '</div><div class="page-sub">' + (all ? 'ملخص كل المراكز' : 'ملخص المخزن') + '</div></div><div class="head-actions">' +
+    var greet = '<div class="page-head"><div><div class="page-title">صباح الخير، ' + esc(state.name.split(' ')[0]) + '</div><div class="page-sub">' + (noCenter ? 'لم يتم ربط حسابك بمركز بعد — تواصل مع المشرف العام' : (all ? 'ملخص كل المراكز' : 'ملخص المخزن')) + '</div></div><div class="head-actions">' +
       (all ? btn('تصدير التقرير', 'ghost', 'down', 'data-go="reports"') : btn('شحنة جديدة', 'primary', 'plus', 'data-go="new-shipment"')) + '</div></div>';
     var hero = '<div class="hero"><div class="hero-top"><div><h2>أثر يكبر مع كل دائرة</h2><p>إجمالي أثر Sotra</p></div></div><div class="hero-stats">' +
       [[fmt(pieces), 'قطعة تم التبرع بها'], [fmt(delivered), 'قطعة وصلت لأسر'], [fmt(famOk), 'أسرة موثّقة'], [fmt(cenOk), 'مراكز نشطة']].map(function (x) { return '<div class="hero-stat"><div class="v num">' + x[0] + '</div><div class="l">' + x[1] + '</div></div>'; }).join('') + '</div></div>';
@@ -415,12 +416,12 @@
   S.staff = async function () {
     var r = await Promise.all([sel('profiles'), sel('centers')]);
     var cm = {}; r[1].forEach(function (c) { cm[c.id] = c.name; });
-    var st = r[0].filter(function (p) { return p.role === 'employee' || p.role === 'admin' || p.role === 'super_admin' || p.role === 'supervisor' || p.role === 'staff_head'; });
-    var f = state.f.staff || 'الكل', map = { 'مشرفون': ['supervisor'], 'مسؤولو مخازن': ['admin'], 'موظفون': ['employee'], 'كبار الموظفين': ['staff_head'] };
+    var st = r[0].filter(function (p) { return p.role === 'employee' || p.role === 'admin' || p.role === 'super_admin' || p.role === 'supervisor' || p.role === 'center_head'; });
+    var f = state.f.staff || 'الكل', map = { 'مشرفون': ['supervisor'], 'مسؤولو مخازن': ['admin'], 'موظفون': ['employee'], 'كبار المراكز': ['center_head'] };
     var list = f === 'الكل' ? st : st.filter(function (p) { return map[f].indexOf(p.role) > -1; });
     return head('الموظفون', 'فريق المراكز والمخازن', btn('تصدير', 'ghost', 'down', 'data-act="export" data-what="staff"') + btn('إضافة موظف', 'primary', 'plus', 'data-act="role-add" data-title="إضافة موظف" data-role="employee"')) +
       kpis([['كل الفريق', fmt(st.length), '', 'id'], ['نشطون', fmt(st.filter(function (p) { return p.is_active !== false; }).length), '', 'check'], ['موظفون', fmt(st.filter(function (p) { return p.role === 'employee'; }).length), '', 'box'], ['مشرفون', fmt(st.filter(function (p) { return p.role === 'supervisor'; }).length), '', 'shield']]) +
-      card('قائمة الفريق', '<div style="margin-bottom:12px">' + tabsF(['الكل', 'مشرفون', 'مسؤولو مخازن', 'موظفون', 'كبار الموظفين'], f, 'staff') + '</div>' + (list.length ? table(['الاسم', 'الدور', 'المركز', 'الحالة', 'الهاتف', ''], list.map(function (p) { var nm = pname(p) || '—'; return ['<div class="cell-main">' + av(nm, 1) + '<div><div class="t">' + esc(nm) + '</div><div class="s" dir="ltr">' + esc(p.email || '') + '</div></div></div>', esc(ROLE_AR[p.role] || p.role), esc(cm[p.center_id] || '—'), pill(p.is_active === false ? 'موقوف' : 'نشط'), '<span class="num" dir="ltr">' + esc(p.phone || '—') + '</span>', state.role === 'super_admin' && p.id !== state.uid ? '<button class="btn btn-sm btn-ghost" data-act="toggle-active" data-id="' + p.id + '" data-val="' + (p.is_active === false ? '1' : '0') + '">' + (p.is_active === false ? 'تفعيل' : 'إيقاف') + '</button>' : ''];
+      card('قائمة الفريق', '<div style="margin-bottom:12px">' + tabsF(['الكل', 'مشرفون', 'مسؤولو مخازن', 'موظفون', 'كبار المراكز'], f, 'staff') + '</div>' + (list.length ? table(['الاسم', 'الدور', 'المركز', 'الحالة', 'الهاتف', ''], list.map(function (p) { var nm = pname(p) || '—'; return ['<div class="cell-main">' + av(nm, 1) + '<div><div class="t">' + esc(nm) + '</div><div class="s" dir="ltr">' + esc(p.email || '') + '</div></div></div>', esc(ROLE_AR[p.role] || p.role), esc(cm[p.center_id] || '—'), pill(p.is_active === false ? 'موقوف' : 'نشط'), '<span class="num" dir="ltr">' + esc(p.phone || '—') + '</span>', state.role === 'super_admin' && p.id !== state.uid ? '<button class="btn btn-sm btn-ghost" data-act="toggle-active" data-id="' + p.id + '" data-val="' + (p.is_active === false ? '1' : '0') + '">' + (p.is_active === false ? 'تفعيل' : 'إيقاف') + '</button>' : ''];
       })) + pager(list.length, st.length) : empty('لا يوجد أعضاء فريق')));
   };
 
@@ -450,10 +451,10 @@
   S.supervisors = async function () {
     var r = await Promise.all([sel('profiles'), sel('centers')]);
     var cm = {}; r[1].forEach(function (c) { cm[c.id] = c.name; });
-    var sup = r[0].filter(function (p) { return p.role === 'supervisor' || p.role === 'admin' || p.role === 'super_admin' || p.role === 'staff_head'; });
+    var sup = r[0].filter(function (p) { return p.role === 'supervisor' || p.role === 'admin' || p.role === 'super_admin' || p.role === 'center_head'; });
     return head('المشرفون', 'حسابات المشرفين وصلاحياتهم', btn('إضافة مشرف', 'primary', 'plus', 'data-act="role-add" data-title="إضافة مشرف جديد" data-role="admin"')) +
       kpis([['مشرفو المراكز', fmt(sup.filter(function (p) { return p.role === 'supervisor'; }).length), '', 'shield'], ['مشرف عام', fmt(sup.filter(function (p) { return p.role === 'super_admin'; }).length), '', 'star'], ['مسؤولو مخازن', fmt(sup.filter(function (p) { return p.role === 'admin'; }).length), '', 'box'], ['موقوفون', fmt(sup.filter(function (p) { return p.is_active === false; }).length), '', 'x']]) +
-      card('كل المشرفين', sup.length ? table(['المشرف', 'البريد', 'المركز', 'الصلاحية', 'الحالة'], sup.map(function (p) { var nm = pname(p) || '—'; return ['<div class="cell-main">' + av(nm, 1) + '<div class="t">' + esc(nm) + '</div></div>', '<span dir="ltr">' + esc(p.email || '—') + '</span>', esc(cm[p.center_id] || 'كل المراكز'), p.role === 'super_admin' ? '<span class="pill pill-gold">مشرف عام</span>' : (p.role === 'staff_head' ? '<span class="pill pill-gold">كبير موظفين</span>' : p.role === 'supervisor' ? '<span class="pill pill-info">مشرف مركز</span>' : '<span class="pill pill-info">مسؤول مخزن</span>'), pill(p.is_active === false ? 'موقوف' : 'نشط')]; })) : empty('لا يوجد مشرفون'));
+      card('كل المشرفين', sup.length ? table(['المشرف', 'البريد', 'المركز', 'الصلاحية', 'الحالة'], sup.map(function (p) { var nm = pname(p) || '—'; return ['<div class="cell-main">' + av(nm, 1) + '<div class="t">' + esc(nm) + '</div></div>', '<span dir="ltr">' + esc(p.email || '—') + '</span>', esc(cm[p.center_id] || 'كل المراكز'), p.role === 'super_admin' ? '<span class="pill pill-gold">مشرف عام</span>' : (p.role === 'center_head' ? '<span class="pill pill-gold">كبير مركز</span>' : p.role === 'supervisor' ? '<span class="pill pill-info">مشرف مركز</span>' : '<span class="pill pill-info">مسؤول مخزن</span>'), pill(p.is_active === false ? 'موقوف' : 'نشط')]; })) : empty('لا يوجد مشرفون'));
   };
 
   S.analytics = async function () {
@@ -607,7 +608,7 @@
           '<div class="row"><span class="k">الاسم بالكامل</span><span class="v">' + esc(state.name) + '</span></div>' +
           '<div class="row"><span class="k">البريد الإلكتروني</span><span class="v" dir="ltr">' + esc(state.email || '—') + '</span></div>' +
           '<div class="row"><span class="k">الصلاحية</span><span class="v">' + roleName + '</span></div>' +
-          '<div class="row"><span class="k">نطاق الوصول</span><span class="v">' + (allCenters() ? 'كل المراكز' : esc(state.centerName || 'مركز واحد')) + '</span></div>' +
+          '<div class="row"><span class="k">نطاق الوصول</span><span class="v">' + (allCenters() ? 'كل المراكز' : esc(state.centerName || 'لم يُحدد بعد')) + '</span></div>' +
         '</div>' +
       '</div>';
     var security =
@@ -723,7 +724,7 @@
   ACT['inv-edit'] = ACT['inv-add'];
   ACT['role-add'] = async function (el) {
     var co = await centerOpts('كل المراكز');
-    openModal(el.dataset.title, '<p class="page-sub" style="margin-bottom:12px">يجب أن يكون الحساب مسجّلاً في التطبيق أولاً. اكتب بريده لتحديد صلاحيته.</p>' + fld('r-email', 'البريد الإلكتروني', 'email', 'name@sotra.org') + '<div class="two">' + sfld('r-role', 'الصلاحية', [['employee', 'موظف'], ['admin', 'مسؤول مخزن'], ['supervisor', 'مشرف مركز'], ['staff_head', 'كبير موظفين'], ['super_admin', 'مشرف عام']], el.dataset.role) + sfld('r-center', 'المركز', co) + '</div>', 'حفظ الصلاحية', async function () {
+    openModal(el.dataset.title, '<p class="page-sub" style="margin-bottom:12px">يجب أن يكون الحساب مسجّلاً في التطبيق أولاً. اكتب بريده لتحديد صلاحيته.</p>' + fld('r-email', 'البريد الإلكتروني', 'email', 'name@sotra.org') + '<div class="two">' + sfld('r-role', 'الصلاحية', [['employee', 'موظف'], ['admin', 'مسؤول مخزن'], ['supervisor', 'مشرف مركز'], ['center_head', 'كبير مركز'], ['super_admin', 'مشرف عام']], el.dataset.role) + sfld('r-center', 'المركز', co) + '</div>', 'حفظ الصلاحية', async function () {
       if (!V('r-email')) throw new Error('اكتب البريد الإلكتروني');
       await mut(sb.rpc('set_user_role', { p_email: V('r-email'), p_role: V('r-role'), p_center: V('r-center') || null })); toast('تم تحديث الصلاحية');
     });
@@ -861,7 +862,7 @@
       var role = row && row.role ? row.role : null;
       // The role comes only from the profiles table. Signup metadata is user-writable,
       // so it must never be trusted as a source of privileges.
-      if (role !== 'admin' && role !== 'super_admin' && role !== 'supervisor' && role !== 'staff_head') {
+      if (role !== 'admin' && role !== 'super_admin' && role !== 'supervisor' && role !== 'center_head') {
         try { await withTimeout(sb.auth.signOut(), 6000); } catch (e) {}
         location.href = 'login.html?err=role'; return;
       }
