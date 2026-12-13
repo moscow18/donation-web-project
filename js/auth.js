@@ -88,7 +88,7 @@ async function redirectByUserRole(userId) {
       role = meta.role || meta.user_role || null;
     }
 
-    if (role === 'admin' || role === 'super_admin' || role === 'supervisor') {
+    if (role === 'admin' || role === 'super_admin' || role === 'supervisor' || role === 'staff_head') {
       window.location.href = 'dashboard.html';
       return;
     }
