@@ -304,7 +304,8 @@
     var delivered = don.filter(function (d) { return d.status === 'تم التسليم'; }).reduce(function (a, d) { return a + dpieces(d); }, 0);
     var famOk = fam.filter(function (f) { return f.status === 'موثّقة'; }).length;
     var cenOk = cen.filter(function (c) { return c.active !== false; }).length;
-    var greet = '<div class="page-head"><div><div class="page-title">' + (state.hasName ? 'صباح الخير، ' + esc(state.name.split(' ')[0]) : 'صباح الخير') + '</div><div class="page-sub">' + (noCenter ? 'لم يتم ربط حسابك بمركز بعد — تواصل مع المشرف العام' : (all ? 'ملخص كل المراكز' : 'ملخص المخزن')) + '</div></div><div class="head-actions">' +
+    var scopeLine = noCenter ? 'لم يتم ربط حسابك بمركز بعد — تواصل مع المشرف العام' : (all ? 'ملخص كل المراكز' : ((state.role === 'supervisor' || state.role === 'center_head') ? 'ملخص المركز' : 'ملخص المخزن'));
+    var greet = '<div class="page-head"><div><div class="page-title">' + (state.hasName ? 'صباح الخير، ' + esc(state.name.split(' ')[0]) : 'صباح الخير') + '</div><div class="page-sub">' + scopeLine + '</div></div><div class="head-actions">' +
       (all ? btn('تصدير التقرير', 'ghost', 'down', 'data-go="reports"') : btn('شحنة جديدة', 'primary', 'plus', 'data-go="new-shipment"')) + '</div></div>';
     var hero = '<div class="hero"><div class="hero-top"><div><h2>أثر يكبر مع كل دائرة</h2><p>إجمالي أثر Sotra</p></div></div><div class="hero-stats">' +
       [[fmt(pieces), 'قطعة تم التبرع بها'], [fmt(delivered), 'قطعة وصلت لأسر'], [fmt(famOk), 'أسرة موثّقة'], [fmt(cenOk), 'مراكز نشطة']].map(function (x) { return '<div class="hero-stat"><div class="v num">' + x[0] + '</div><div class="l">' + x[1] + '</div></div>'; }).join('') + '</div></div>';
