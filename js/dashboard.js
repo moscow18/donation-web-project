@@ -460,9 +460,11 @@
           '<div class="row"><span class="k">مسؤول المخزن</span><span class="v">' + esc(mgr || 'لم يُحدد') + '</span></div>' +
           '<div class="row"><span class="k">المشرف</span><span class="v">' + esc(pname(sup) || 'لم يُحدد') + '</span></div>' +
         '</div>' +
-        (state.role === 'super_admin' ? '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px">' +
+        (state.role === 'super_admin' ? '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px;flex-wrap:wrap">' +
           '<button class="btn btn-sm btn-ghost" data-act="mgr-set" data-center="' + c.id + '">' + (mgr ? 'تغيير مسؤول المخزن' : 'تعيين مسؤول المخزن') + '</button>' +
-          (mgr ? '<button class="btn btn-sm btn-ghost" data-act="mgr-clear" data-center="' + c.id + '">إلغاء التعيين</button>' : '') +
+          (mgr ? '<button class="btn btn-sm btn-ghost" data-act="mgr-clear" data-center="' + c.id + '">إلغاء مسؤول المخزن</button>' : '') +
+          '<button class="btn btn-sm btn-ghost" data-act="sup-set" data-center="' + c.id + '">' + (sup ? 'تغيير المشرف' : 'تعيين المشرف') + '</button>' +
+          (sup ? '<button class="btn btn-sm btn-ghost" data-act="sup-clear" data-center="' + c.id + '">إلغاء المشرف</button>' : '') +
         '</div>' : '') +
         '<div class="st" style="border-top:1px solid var(--line);padding-top:10px;margin-top:2px">' +
           '<div><div class="v num">' + fmt(cg.review.length) + '</div><div class="l">قيد المراجعة</div></div>' +
@@ -742,10 +744,65 @@
     else if (w === 'donors') { var dd = await sel('donations'); var g = {}; dd.forEach(function (x) { var n = dname(x, pm); g[n] = (g[n] || 0) + dpieces(x); }); csv('sotra-donors', ['المتبرع', 'القطع'], Object.keys(g).map(function (k) { return [k, g[k]]; })); }
   };
   ACT['fam-add'] = async function () {
-    openModal('إضافة أسرة', fld('f-name', 'اسم رب/ة الأسرة', 'text', 'الاسم') + '<div class="two">' + fld('f-phone', 'الهاتف', 'tel', '+20') + fld('f-email', 'البريد الإلكتروني', 'email', 'name@example.com') + fld('f-members', 'عدد الأفراد', 'number', '4') + '</div>' + fld('f-area', 'المنطقة', 'text', 'المنطقة') + fld('f-addr', 'العنوان', 'text', 'العنوان') + sfld('f-income', 'مستوى الدخل', [['منخفض', 'منخفض'], ['محدود', 'محدود'], ['متوسط', 'متوسط'], ['جيد', 'جيد']]), 'إضافة الأسرة', async function () {
-      if (!V('f-name')) throw new Error('اكتب اسم الأسرة');
-      await mut(sb.from('families').insert({ head_name: V('f-name'), phone: V('f-phone') || null, email: V('f-email') || null, members_count: V('f-members') ? Number(V('f-members')) : null, area: V('f-area'), address: V('f-addr'), status: 'قيد التحقق', income_level: V('f-income') }));
-    });
+    var kidRow = function () {
+      return '<div class="kid-row" style="border:1px solid var(--line);border-radius:var(--r-in);padding:10px;margin-bottom:8px">' +
+        '<div class="two">' +
+          '<div class="field"><label>اسم الطفل</label><input class="input kid-name" type="text" placeholder="الاسم"></div>' +
+          '<div class="field"><label>تاريخ الميلاد</label><input class="input kid-birth" type="date"></div>' +
+        '</div>' +
+        '<div class="two">' +
+          '<div class="field"><label>الجنس</label><select class="input kid-gender"><option value="">غير محدد</option><option value="ولد">ولد</option><option value="بنت">بنت</option></select></div>' +
+          '<div class="field"><label>المقاس</label><input class="input kid-size" type="text" placeholder="مثال: 4 سنوات"></div>' +
+        '</div>' +
+        '<div style="display:flex;justify-content:flex-end"><button type="button" class="btn btn-sm btn-ghost kid-del">حذف الطفل</button></div>' +
+      '</div>';
+    };
+    openModal('إضافة أسرة',
+      fld('f-name', 'اسم رب/ة الأسرة', 'text', 'الاسم') +
+      '<div class="two">' + fld('f-phone', 'الهاتف', 'tel', '+20') + fld('f-email', 'البريد الإلكتروني', 'email', 'name@example.com') + '</div>' +
+      '<div class="two">' + fld('f-area', 'المنطقة', 'text', 'المنطقة') + fld('f-addr', 'العنوان', 'text', 'العنوان') + '</div>' +
+      sfld('f-income', 'مستوى الدخل', [['منخفض', 'منخفض'], ['محدود', 'محدود'], ['متوسط', 'متوسط'], ['جيد', 'جيد']]) +
+      '<div style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px">' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">' +
+          '<div class="strong" style="font-size:13px">الأطفال</div>' +
+          '<button type="button" class="btn btn-sm btn-ghost" id="f-kid-add">إضافة طفل</button>' +
+        '</div>' +
+        '<div id="f-kids"></div>' +
+        '<div class="tiny muted" id="f-kid-sum">عدد الأفراد: 1 (رب/ة الأسرة فقط)</div>' +
+        '<div class="tiny muted" style="margin-top:4px">اتركه فاضياً لو الأطفال غير معروفين الآن، وتقدر تضيفهم بعدين من ملف الأسرة.</div>' +
+      '</div>',
+      'إضافة الأسرة', async function () {
+        if (!V('f-name')) throw new Error('اكتب اسم الأسرة');
+        var rows = [].slice.call(document.querySelectorAll('#f-kids .kid-row'));
+        var kids = rows.map(function (row) {
+          var g = function (cls) { var el = row.querySelector('.' + cls); return el ? el.value.trim() : ''; };
+          var name = g('kid-name');
+          if (!name) return null;
+          var bd = g('kid-birth') || null;
+          return { name: name, birth_date: bd, age_years: bd ? ageFromBirth(bd) : null, gender: g('kid-gender') || null, size_label: g('kid-size') || null, birth_certificate: false };
+        }).filter(Boolean);
+        var members = kids.length + 1;
+        var fam = await mut(sb.from('families').insert({ head_name: V('f-name'), phone: V('f-phone') || null, email: V('f-email') || null, members_count: members, area: V('f-area'), address: V('f-addr'), status: 'قيد التحقق', income_level: V('f-income') }).select().single());
+        if (kids.length && fam && fam.id) {
+          await mut(sb.from('family_children').insert(kids.map(function (k) { var o = { family_id: fam.id }; for (var key in k) o[key] = k[key]; return o; })));
+        }
+        toast(kids.length ? 'تمت إضافة الأسرة و' + arCount(kids.length, 'kids') : 'تمت إضافة الأسرة');
+      });
+    var box = document.getElementById('f-kids');
+    var sum = document.getElementById('f-kid-sum');
+    var refresh = function () {
+      var n = [].slice.call(box.querySelectorAll('.kid-row')).filter(function (r) { var i = r.querySelector('.kid-name'); return i && i.value.trim(); }).length;
+      sum.textContent = 'عدد الأفراد: ' + (n + 1) + (n ? ' (رب/ة الأسرة + ' + arCount(n, 'kids') + ')' : ' (رب/ة الأسرة فقط)');
+    };
+    var addRow = function () {
+      box.insertAdjacentHTML('beforeend', kidRow());
+      var row = box.lastElementChild;
+      row.querySelector('.kid-name').addEventListener('input', refresh);
+      row.querySelector('.kid-del').onclick = function () { row.remove(); refresh(); };
+      refresh();
+    };
+    document.getElementById('f-kid-add').onclick = addRow;
+    addRow();
   };
   ACT['center-add'] = async function () {
     openModal('إضافة مركز', fld('c-name', 'اسم المركز', 'text', 'مركز ...') + fld('c-area', 'المنطقة', 'text', 'المنطقة') + fld('c-cap', 'السعة (عدد القطع)', 'number', '1000'), 'إضافة المركز', async function () {
@@ -800,6 +857,33 @@
       if (res && res.error) throw new Error(res.error.message);
       toast('تم تعيين ' + ((res && res.data && res.data.manager) || 'المسؤول'));
     });
+  };
+
+  ACT['sup-set'] = async function (el) {
+    var center = el.dataset.center;
+    var r = await Promise.all([sel('profiles'), sel('centers')]);
+    var pr = r[0], cm = {};
+    r[1].forEach(function (c) { cm[c.id] = c.name; });
+    var sups = pr.filter(function (p) { return p.role === 'supervisor' && p.is_active !== false; });
+    if (!sups.length) { toast('لا يوجد حساب بدور مشرف. أضف مشرفاً من شاشة المشرفين أولاً'); return; }
+    var opts = sups.map(function (p) {
+      var nm = pname(p) || p.email || 'بدون اسم';
+      return [p.id, nm + (p.center_id ? ' — مشرف ' + (cm[p.center_id] || '') : ' — بدون مركز')];
+    });
+    openModal('تعيين المشرف', '<p class="page-sub" style="margin-bottom:12px">' + esc(cm[center] || '') + '</p>' + sfld('s-user', 'المشرف', opts, ''), 'تعيين', async function () {
+      var uid = V('s-user');
+      if (!uid) throw new Error('اختر حساباً');
+      var res = await sb.rpc('assign_center_supervisor', { p_center: center, p_user: uid });
+      if (res && res.error) throw new Error(res.error.message);
+      toast('تم تعيين ' + ((res && res.data && res.data.supervisor) || 'المشرف'));
+    });
+  };
+
+  ACT['sup-clear'] = async function (el) {
+    var res = await sb.rpc('assign_center_supervisor', { p_center: el.dataset.center, p_user: null });
+    if (res && res.error) { toast('تعذر إلغاء التعيين: ' + res.error.message); return; }
+    toast('تم إلغاء تعيين المشرف');
+    await render();
   };
 
   ACT['mgr-clear'] = async function (el) {
