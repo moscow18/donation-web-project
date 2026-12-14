@@ -11,6 +11,7 @@
     box:'<path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/>',
     users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/>',
     star:'<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
+    chart:'<path d="M4 20V11M10 20V4M16 20v-6M2 20h20"/>',
     id:'<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2.2"/><path d="M5.5 16c.6-1.8 2-2.5 3.5-2.5s2.9.7 3.5 2.5M15 10h3M15 14h3"/>',
     pin:'<path d="M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>',
     doc:'<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>',
@@ -48,21 +49,34 @@
     super_admin: [
       ['', [['home','الرئيسية','home']]],
       ['العمليات', [['donations','التبرعات','gift'],['inventory','المخزون','box']]],
-      ['المجتمع', [['families','الأسر','heart'],['ratings','التقييمات','star']]],
-      ['الإدارة', [['staff','الموظفون','id'],['centers','المراكز','pin'],['reports','التقارير','doc'],['supervisors','المشرفون','shield']]]
+      ['المجتمع', [['donors','المتبرعين','users'],['families','الأسر','heart'],['ratings','التقييمات','star']]],
+      ['الإدارة', [['analytics','تحليل المراكز','chart'],['staff','الموظفون','id'],['centers','المراكز','pin'],['reports','التقارير','doc'],['supervisors','المشرفون','shield']]]
     ],
     admin: [
       ['', [['home','الرئيسية','home']]],
       ['العمليات', [['needs','طلبات الاحتياجات','list'],['shipments','الشحنات','truck'],['donations','التبرعات','gift'],['inventory','المخزون','box']]],
-      ['المجتمع', [['donors','المتبرعين','users'],['beneficiaries','المستفيدين','heart']]]
+      ['المجتمع', [['donors','المتبرعين','users'],['beneficiaries','المستفيدين','heart']]],
+      ['التحليلات', [['analytics','تحليل مركزك','chart']]]
+    ],
+    center_head: [
+      ['', [['home','الرئيسية','home']]],
+      ['العمليات', [['needs','طلبات الاحتياجات','list'],['shipments','الشحنات','truck'],['donations','التبرعات','gift'],['inventory','المخزون','box']]],
+      ['المجتمع', [['donors','المتبرعين','users'],['beneficiaries','المستفيدين','heart']]],
+      ['التحليلات', [['analytics','تحليل مركزك','chart'],['reports','التقارير','doc']]]
+    ],
+    supervisor: [
+      ['', [['home','الرئيسية','home']]],
+      ['العمليات', [['needs','طلبات الاحتياجات','list'],['shipments','الشحنات','truck'],['donations','التبرعات','gift'],['inventory','المخزون','box']]],
+      ['المجتمع', [['donors','المتبرعين','users'],['beneficiaries','المستفيدين','heart']]],
+      ['التحليلات', [['analytics','تحليل مركزك','chart']]]
     ]
   };
   var TITLES = {
     home:'الرئيسية',donations:'التبرعات',donation:'تفاصيل التبرع',inventory:'المخزون',families:'الأسر',family:'ملف الأسرة',
     staff:'الموظفون',centers:'المراكز',supervisors:'المشرفون',ratings:'التقييمات',reports:'التقارير',
-    needs:'طلبات الاحتياجات',shipments:'الشحنات','new-shipment':'شحنة جديدة',donors:'المتبرعين',beneficiaries:'المستفيدين',settings:'الإعدادات'
+    needs:'طلبات الاحتياجات',shipments:'الشحنات','new-shipment':'شحنة جديدة',donors:'المتبرعين',beneficiaries:'المستفيدين',settings:'الإعدادات',analytics:'تحليل المراكز',center:'تفاصيل المركز'
   };
-  var PARENT = { donation:'donations', family:'families', 'new-shipment':'shipments' };
+  var PARENT = { donation:'donations', family:'families', 'new-shipment':'shipments', center:'centers' };
 
   function head(title, sub, actions) {
     var parent = PARENT[state.screen];
@@ -97,7 +111,7 @@
   };
   function pill(k) { return '<span class="pill pill-' + (SC[k] || 'mut') + '"><i></i>' + esc(k || '—') + '</span>'; }
   var sb = null;
-  var ROLE_AR = { super_admin: 'مشرف عام', admin: 'مسؤول مخزن', employee: 'موظف', donor: 'متبرع' };
+  var ROLE_AR = { super_admin: 'مشرف عام', supervisor: 'مشرف', admin: 'مسؤول مخزن', center_head: 'كبير مركز', warehouse_admin: 'مسؤول مخزن', employee: 'موظف', donor: 'متبرع', beneficiary: 'مستفيد' };
   var DAYS_AR = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 
   function isMissing(e) { return e && (e.code === 'PGRST205' || e.code === '42P01' || /schema cache|does not exist|Could not find/i.test(e.message || '')); }
@@ -187,14 +201,27 @@
   function donationRows(list, pm) {
     return list.map(function (d) {
       var nm = dname(d, pm);
-      return ['<div class="cell-main">' + av(nm) + '<div><div class="t">' + esc(nm) + '</div><div class="s num">' + dcode(d) + '</div></div></div>', esc(d.pickup_mode || '—'), '<span class="num">' + fmt(dpieces(d)) + '</span> قطعة', esc(dcat(d)), pill(d.status), '<span class="muted tiny">' + day(d.created_at) + '</span>'];
+      return ['<div class="cell-main">' + av(nm) + '<div><div class="t">' + esc(nm) + '</div><div class="s num">' + dcode(d) + '</div></div></div>', esc(d.pickup_mode || '—'), '<span class="num">' + fmt(dpieces(d)) + '</span> ' + arLabel(dpieces(d), 'pieces'), esc(dcat(d)), pill(d.status), '<span class="muted tiny">' + day(d.created_at) + '</span>'];
     });
   }
   var DH = ['المتبرع', 'طريقة التسليم', 'الكمية', 'الفئة', 'الحالة', 'التاريخ'];
+  // A donation is "reviewing" before a decision, "rejected" if refused, and "arrived"
+  // for every post-decision state. Anything that is neither is counted as arrived so the
+  // three groups always add up to the total shown on the center card.
+  var ARRIVED = ['تم الاستلام', 'في المخزون', 'محجوزة', 'تم التسليم'];
+  function donGroups(list) {
+    var g = { review: [], arrived: [], rejected: [], all: list || [] };
+    (list || []).forEach(function (d) {
+      if (d.status === 'قيد المراجعة') g.review.push(d);
+      else if (d.status === 'مرفوض' || d.status === 'مرفوضة') g.rejected.push(d);
+      else g.arrived.push(d);
+    });
+    return g;
+  }
 
   /* ---------- shell ---------- */
   function shell() {
-    var sa = state.role === 'super_admin';
+    var sa = allCenters();
     var active = PARENT[state.screen] || state.screen;
     var nav = NAV[state.role].map(function (g) {
       return (g[0] ? '<div class="nav-label">' + g[0] + '</div>' : '') + g[1].map(function (i) {
@@ -203,16 +230,16 @@
     }).join('');
     document.getElementById('sidebar').innerHTML =
       '<div class="brand"><span class="mark">' + ic('hanger', 20, 1.7) + '</span><span class="name">Sotra</span></div>' +
-      '<div class="role-pill"><i></i>' + (sa ? 'المشرف العام' : 'مسؤول المخزن') + '</div>' +
+      '<div class="role-pill"><i></i>' + esc(ROLE_AR[state.role] || 'مشرف') + '</div>' +
       '<nav class="nav">' + nav + '</nav>' +
       '<div class="foot"><button class="nav-item" data-go="settings">' + ic('gear') + '<span>الإعدادات</span></button>' +
       '<button class="nav-item" id="logout">' + ic('out') + '<span>تسجيل الخروج</span></button>' +
-      '<div class="user-card"><span class="av">' + esc(state.name.charAt(0)) + '</span><div><div class="nm">' + esc(state.name) + '</div><div class="sb">' + (sa ? 'كل المراكز' : 'مسؤول المخزن') + '</div></div></div></div>';
+      '<div class="user-card"><span class="av">' + esc(state.name.charAt(0)) + '</span><div><div class="nm">' + esc(state.name) + '</div><div class="sb">' + esc(sa ? 'كل المراكز' : (state.centerName || (state.role === 'center_head' ? 'بدون مركز' : 'مركز واحد'))) + '</div></div></div></div>';
     var now = new Date();
     document.getElementById('topbar').innerHTML =
       '<button class="tb-icon menu-btn" id="menu-btn" aria-label="القائمة">' + ic('menu', 18) + '</button><div class="tb-spacer"></div>' +
       '<span class="tb-pill">' + ic('cal', 14) + DAYS_AR[now.getMonth()] + ' ' + now.getFullYear() + '</span>' +
-      '<span class="tb-icon">' + ic('bell', 16) + '</span>';
+      '<button class="tb-icon" id="bell-btn" aria-label="الإشعارات" style="position:relative">' + ic('bell', 16) + (state.unread ? '<span class="dot"></span>' : '') + '</button><div id="notif-panel"></div>';
   }
 
   /* ---------- modal ---------- */
@@ -238,20 +265,43 @@
     var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name + '.csv'; document.body.appendChild(a); a.click(); a.remove();
   }
 
+  function ageFromBirth(d) { if (!d) return null; var b = new Date(d), n = new Date(); var a = n.getFullYear() - b.getFullYear(); var m = n.getMonth() - b.getMonth(); if (m < 0 || (m === 0 && n.getDate() < b.getDate())) a--; return a >= 0 ? a : null; }
+  function ageLabel(k) { var a = k.birth_date ? ageFromBirth(k.birth_date) : (k.age_years == null ? null : Number(k.age_years)); if (a == null) return 'العمر غير مسجل'; return a + ' سنة' + (k.birth_date ? ' · ' + day(k.birth_date) : ''); }
+
+  var PLURAL = {
+    kids: { one: 'طفل واحد', two: 'طفلان', few: 'أطفال', many: 'طفلاً', labels: ['طفل', 'طفلان', 'أطفال', 'طفلاً'] },
+    members: { one: 'فرد واحد', two: 'فردان', few: 'أفراد', many: 'فرداً', labels: ['فرد', 'فردان', 'أفراد', 'فرداً'] },
+    pieces: { one: 'قطعة واحدة', two: 'قطعتان', few: 'قطع', many: 'قطعة', labels: ['قطعة', 'قطعتان', 'قطع', 'قطعة'] },
+    donations: { one: 'تبرع واحد', two: 'تبرعان', few: 'تبرعات', many: 'تبرعاً', labels: ['تبرع', 'تبرعان', 'تبرعات', 'تبرعاً'] }
+  };
+  function pluralSlot(n) { n = Math.abs(Number(n) || 0); if (n === 1) return 0; if (n === 2) return 1; if (n >= 3 && n <= 10) return 2; return 3; }
+  function arCount(n, kind) {
+    n = Number(n) || 0; var f = PLURAL[kind]; if (!f) return fmt(n);
+    if (n === 0) return 'لا يوجد ' + f.few;
+    if (n === 1) return f.one;
+    if (n === 2) return f.two;
+    return fmt(n) + ' ' + (n <= 10 ? f.few : f.many);
+  }
+  function arLabel(n, kind) { var f = PLURAL[kind]; if (!f) return ''; return Number(n) === 0 ? f.few : f.labels[pluralSlot(n)]; }
+  function arVerb(n, one, many) { return Number(n) === 1 ? one : many; }
+  function allCenters() { return state.role === 'super_admin'; }
+
   /* ===================== SCREENS ===================== */
   var S = {};
   var LOW = 20;
 
   S.home = async function () {
     var sa = state.role === 'super_admin';
+    var all = allCenters();
+    var noCenter = state.role === 'center_head' && !state.center;
     var r = await Promise.all([sel('donations', { order: 'created_at', limit: 1000 }), sel('families'), sel('centers'), sel('ratings'), sel('inventory'), sel('needs_requests'), sel('profiles')]);
     var don = r[0], fam = r[1], cen = r[2], rat = r[3], inv = r[4], needs = r[5], pm = profMap(r[6]);
     var pieces = don.reduce(function (a, d) { return a + dpieces(d); }, 0);
     var delivered = don.filter(function (d) { return d.status === 'تم التسليم'; }).reduce(function (a, d) { return a + dpieces(d); }, 0);
     var famOk = fam.filter(function (f) { return f.status === 'موثّقة'; }).length;
     var cenOk = cen.filter(function (c) { return c.active !== false; }).length;
-    var greet = '<div class="page-head"><div><div class="page-title">صباح الخير، ' + esc(state.name.split(' ')[0]) + '</div><div class="page-sub">' + (sa ? 'ملخص كل المراكز' : 'ملخص المخزن') + '</div></div><div class="head-actions">' +
-      (sa ? btn('تصدير التقرير', 'ghost', 'down', 'data-go="reports"') : btn('شحنة جديدة', 'primary', 'plus', 'data-go="new-shipment"')) + '</div></div>';
+    var greet = '<div class="page-head"><div><div class="page-title">صباح الخير، ' + esc(state.name.split(' ')[0]) + '</div><div class="page-sub">' + (noCenter ? 'لم يتم ربط حسابك بمركز بعد — تواصل مع المشرف العام' : (all ? 'ملخص كل المراكز' : 'ملخص المخزن')) + '</div></div><div class="head-actions">' +
+      (all ? btn('تصدير التقرير', 'ghost', 'down', 'data-go="reports"') : btn('شحنة جديدة', 'primary', 'plus', 'data-go="new-shipment"')) + '</div></div>';
     var hero = '<div class="hero"><div class="hero-top"><div><h2>أثر يكبر مع كل دائرة</h2><p>إجمالي أثر Sotra</p></div></div><div class="hero-stats">' +
       [[fmt(pieces), 'قطعة تم التبرع بها'], [fmt(delivered), 'قطعة وصلت لأسر'], [fmt(famOk), 'أسرة موثّقة'], [fmt(cenOk), 'مراكز نشطة']].map(function (x) { return '<div class="hero-stat"><div class="v num">' + x[0] + '</div><div class="l">' + x[1] + '</div></div>'; }).join('') + '</div></div>';
     var stages = [['قيد المراجعة', 'قيد المراجعة'], ['تم الاستلام', 'استلام في المركز'], ['في المخزون', 'في المخزون'], ['محجوزة', 'محجوزة لأسرة'], ['تم التسليم', 'تم التسليم']];
@@ -263,7 +313,7 @@
       card('التبرعات على مدار 12 شهر', monthBars(don), '', '<span class="tiny muted">● تبرعات &nbsp; <span style="color:#A3B5A8">●</span> تسليمات</span>') + '</div>';
     var al = [];
     var low = inv.filter(function (x) { return Number(x.quantity) < Number(x.min_quantity || LOW); });
-    if (low.length) al.push(['box', 'مخزون منخفض: ' + esc((low[0].subcategory || low[0].category) + ' ' + (low[0].age_group || '')), 'متبقي ' + fmt(low[0].quantity) + ' قطعة' + (low.length > 1 ? ' و' + (low.length - 1) + ' أصناف أخرى' : ''), '', 'inventory']);
+    if (low.length) al.push(['box', 'مخزون منخفض: ' + esc((low[0].subcategory || low[0].category) + ' ' + (low[0].age_group || '')), 'متبقي ' + arCount(low[0].quantity, 'pieces') + (low.length > 1 ? ' و' + (low.length - 1) + ' أصناف أخرى' : ''), '', 'inventory']);
     var pf = fam.filter(function (f) { return f.status === 'قيد التحقق'; }).length;
     if (pf && sa) al.push(['clock', pf + ' أسر في انتظار التوثيق', 'تحتاج مراجعة', 'warn', 'families']);
     var pd = don.filter(function (d) { return d.status === 'قيد المراجعة'; }).length;
@@ -314,7 +364,7 @@
       acts = (d.status === 'قيد المراجعة' || d.status === 'تم الاستلام' ? btn('رفض', 'ghost', 'x', 'data-act="don-status" data-id="' + d.id + '" data-status="مرفوض"') : '') + btn(d.status === 'قيد المراجعة' || d.status === 'تم الاستلام' ? 'قبول وإضافة للمخزون' : 'نقل إلى: ' + NEXT[d.status], 'primary', 'check', 'data-act="don-status" data-id="' + d.id + '" data-status="' + (NEXT[d.status] || '') + '"');
     }
     return head('تبرع ' + dcode(d), esc(dcat(d)) + ' · ' + day(d.created_at), acts) +
-      '<div class="detail-grid"><div class="side-col">' + info + '</div><div class="side-col">' + card('رحلة التبرع', tl) + card('القطع في التبرع', itemsHtml, fmt(dpieces(d)) + ' قطعة') + picHtml + notes + '</div></div>';
+      '<div class="detail-grid"><div class="side-col">' + info + '</div><div class="side-col">' + card('رحلة التبرع', tl) + card('القطع في التبرع', itemsHtml, fmt(dpieces(d)) + ' ' + arLabel(dpieces(d), 'pieces')) + picHtml + notes + '</div></div>';
   };
 
   var AGES = ['0-2', '3-5', '6-8', '9-12', '13-16'];
@@ -346,7 +396,7 @@
     var c = by(fam, function (x) { return x.status; });
     return head('الأسر', 'الأسر المسجلة وحالة التوثيق', btn('تصدير', 'ghost', 'down', 'data-act="export" data-what="families"') + btn('إضافة أسرة', 'primary', 'plus', 'data-act="fam-add"')) +
       kpis([['أسر مسجلة', fmt(fam.length), '', 'heart'], ['موثّقة', fmt(c['موثّقة'] || 0), '', 'shield'], ['قيد التحقق', fmt(c['قيد التحقق'] || 0), 'تحتاج مراجعة', 'clock'], ['أفراد', fmt(fam.reduce(function (a, x) { return a + Number(x.members_count || 0); }, 0)), 'إجمالي', 'users']]) +
-      card('كل الأسر', '<div style="margin-bottom:12px">' + tabsF(['الكل', 'موثّقة', 'قيد التحقق', 'مرفوضة'], f, 'families') + '</div>' + (list.length ? table(['الأسرة', 'المنطقة', 'الأفراد', 'الحالة', 'تاريخ التسجيل'], list.map(function (x) { return ['<div class="cell-main">' + av(x.head_name || 'أ') + '<div><div class="t">' + esc(x.head_name || 'أسرة') + '</div><div class="s num">' + esc(x.code || String(x.id).slice(0, 4).toUpperCase()) + '</div></div></div>', esc(x.area || '—'), '<span class="num">' + fmt(x.members_count) + '</span>', pill(x.status), '<span class="muted tiny">' + day(x.created_at) + '</span>']; }), list.map(function (x) { return '#/family/' + x.id; })) + pager(list.length, fam.length) : empty('لا توجد أسر مسجلة', 'أضف أسرة من الزر أعلاه')));
+      card('كل الأسر', '<div style="margin-bottom:12px">' + tabsF(['الكل', 'موثّقة', 'قيد التحقق', 'مرفوضة'], f, 'families') + '</div>' + (list.length ? table(['الأسرة', 'المنطقة', 'الأفراد', 'الدخل', 'الحالة', 'تاريخ التسجيل'], list.map(function (x) { return ['<div class="cell-main">' + av(x.head_name || 'أ') + '<div><div class="t">' + esc(x.head_name || 'أسرة') + '</div><div class="s num">' + esc(x.code || String(x.id).slice(0, 4).toUpperCase()) + '</div></div></div>', esc(x.area || '—'), '<span class="num">' + (x.members_count == null ? '—' : fmt(x.members_count)) + '</span>', '<span class="pill pill-' + (x.income_level === 'منخفض' ? 'red' : x.income_level === 'محدود' ? 'warn' : 'mut') + '"><i></i>' + esc(x.income_level || '—') + '</span>', pill(x.status), '<span class="muted tiny">' + day(x.created_at) + '</span>']; }), list.map(function (x) { return '#/family/' + x.id; })) + pager(list.length, fam.length) : empty('لا توجد أسر مسجلة', 'أضف أسرة من الزر أعلاه')));
   };
 
   var CHECKS = [['doc_id', 'صورة بطاقة الهوية'], ['doc_residence', 'إثبات السكن'], ['doc_birth', 'شهادات ميلاد الأطفال'], ['social_research', 'بحث اجتماعي'], ['field_visit', 'زيارة ميدانية']];
@@ -355,51 +405,136 @@
     if (!x) return head('ملف الأسرة', '', '') + empty('لم يتم العثور على الأسرة');
     var kids = await safeSel('family_children', { eq: [['family_id', x.id]] });
     var done = CHECKS.filter(function (c) { return x[c[0]]; }).length;
-    var kc = kids.length ? '<div class="kids">' + kids.map(function (k) { return '<div class="kid"><div class="hd">' + av(k.name || 'ط') + '<div><div class="t strong">' + esc(k.name) + '</div><div class="tiny muted">' + esc(k.age_years) + ' سنة</div></div></div><div class="kv"><span>الجنس</span><b>' + esc(k.gender || '—') + '</b></div><div class="kv"><span>المقاس</span><b>' + esc(k.size_label || '—') + '</b></div></div>'; }).join('') + '</div>' : '<div class="page-sub">لا يوجد أطفال مسجلون.</div>';
+    var kc = kids.length ? '<div class="kids">' + kids.map(function (k) {
+      return '<div class="kid"><div class="hd">' + av(k.name || 'ط') + '<div><div class="t strong">' + esc(k.name) + '</div><div class="tiny muted">' + esc(ageLabel(k)) + '</div></div></div>' +
+        '<div class="kv"><span>الجنس</span><b>' + esc(k.gender || '—') + '</b></div>' +
+        '<div class="kv"><span>المقاس</span><b>' + esc(k.size_label || '—') + '</b></div>' +
+        '<div class="kv"><span>شهادة الميلاد</span><b>' + (k.birth_certificate ? 'مسجلة' : 'غير مسجلة') + '</b></div>' +
+        '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">' +
+          '<button class="btn btn-sm btn-ghost" data-act="child-cert" data-id="' + k.id + '" data-val="' + (k.birth_certificate ? '0' : '1') + '">' + (k.birth_certificate ? 'إلغاء الشهادة' : 'تسجيل الشهادة') + '</button>' +
+          '<button class="btn btn-sm btn-ghost" data-act="child-edit" data-id="' + k.id + '" data-family="' + x.id + '">تعديل</button>' +
+          '<button class="btn btn-sm btn-ghost" data-act="child-del" data-id="' + k.id + '">حذف</button>' +
+        '</div></div>';
+    }).join('') + '</div>' : '<div class="page-sub">لا يوجد أطفال مسجلون.</div>';
     var cl = '<div class="checklist">' + CHECKS.map(function (c) { return '<div class="check' + (x[c[0]] ? ' done' : '') + '" data-act="fam-check" data-id="' + x.id + '" data-field="' + c[0] + '" data-val="' + (x[c[0]] ? '0' : '1') + '" style="cursor:pointer"><span class="bx">' + (x[c[0]] ? ic('check', 10, 3) : '') + '</span>' + c[1] + '</div>'; }).join('') + '</div>';
     var acts = x.status === 'موثّقة' ? '' : btn('رفض', 'ghost', 'x', 'data-act="fam-status" data-id="' + x.id + '" data-status="مرفوضة"') + btn('توثيق الأسرة', 'primary', 'shield', 'data-act="fam-status" data-id="' + x.id + '" data-status="موثّقة"');
     return head(esc(x.head_name || 'أسرة'), esc((x.code || '') + ' · ' + (x.area || '')), acts) +
       '<div class="detail-grid"><div class="side-col"><section class="card profile-card"><div class="profile-top"><span class="av">' + esc((x.head_name || 'أ').charAt(0)) + '</span><div><div class="strong">' + esc(x.head_name) + '</div><div class="tiny muted">ربّ/ة الأسرة</div></div></div>' +
-      '<div class="profile-stats"><div><div class="v num">' + fmt(x.members_count) + '</div><div class="l">أفراد</div></div><div><div class="v num">' + kids.length + '</div><div class="l">أطفال</div></div><div><div class="v num">' + done + '/5</div><div class="l">توثيق</div></div></div>' +
-      '<div class="info-list"><div class="row"><span class="k">الهاتف</span><span class="v num" dir="ltr">' + esc(x.phone || '—') + '</span></div><div class="row"><span class="k">العنوان</span><span class="v">' + esc(x.address || x.area || '—') + '</span></div><div class="row"><span class="k">الحالة</span>' + pill(x.status) + '</div></div></section>' +
+      '<div class="profile-stats"><div><div class="v num">' + (x.members_count == null ? '—' : fmt(x.members_count)) + '</div><div class="l">' + arLabel(x.members_count, 'members') + '</div></div><div><div class="v num">' + kids.length + '</div><div class="l">' + arLabel(kids.length, 'kids') + '</div></div><div><div class="v num">' + done + '/5</div><div class="l">توثيق</div></div></div>' +
+      '<div class="info-list"><div class="row"><span class="k">الهاتف</span><span class="v num" dir="ltr">' + esc(x.phone || '—') + '</span></div><div class="row"><span class="k">البريد</span><span class="v" dir="ltr">' + esc(x.email || '—') + '</span></div><div class="row"><span class="k">العنوان</span><span class="v">' + esc(x.address || x.area || '—') + '</span></div><div class="row"><span class="k">مستوى الدخل</span><span class="v">' + esc(x.income_level || '—') + '</span></div><div class="row"><span class="k">الحالة</span>' + pill(x.status) + '</div></div></section>' +
       '<div class="privacy-card"><h4>' + ic('shield', 14) + 'خصوصية الأسرة</h4><p>بيانات الأسرة لا تظهر للمتبرعين. تُستخدم فقط للتوثيق وتحديد المقاسات.</p></div></div>' +
-      '<div class="side-col">' + card('الأطفال', kc, kids.length + ' أطفال') + card('قائمة التوثيق', cl, done + ' من 5') + '</div></div>';
+      '<div class="side-col">' + card('الأطفال', kc, arCount(kids.length, 'kids'), btn('إضافة طفل', 'ghost', 'plus', 'data-act="child-add" data-family="' + x.id + '"')) + card('قائمة التوثيق', cl, done + ' من 5') + '</div></div>';
   };
 
   S.staff = async function () {
     var r = await Promise.all([sel('profiles'), sel('centers')]);
     var cm = {}; r[1].forEach(function (c) { cm[c.id] = c.name; });
-    var st = r[0].filter(function (p) { return p.role === 'employee' || p.role === 'admin' || p.role === 'super_admin'; });
-    var f = state.f.staff || 'الكل', map = { 'مشرفون': ['admin', 'super_admin'], 'موظفون': ['employee'] };
+    var st = r[0].filter(function (p) { return p.role === 'employee' || p.role === 'admin' || p.role === 'super_admin' || p.role === 'supervisor' || p.role === 'center_head'; });
+    var f = state.f.staff || 'الكل', map = { 'مشرفون': ['supervisor'], 'مسؤولو مخازن': ['admin'], 'موظفون': ['employee'], 'كبار المراكز': ['center_head'] };
     var list = f === 'الكل' ? st : st.filter(function (p) { return map[f].indexOf(p.role) > -1; });
     return head('الموظفون', 'فريق المراكز والمخازن', btn('تصدير', 'ghost', 'down', 'data-act="export" data-what="staff"') + btn('إضافة موظف', 'primary', 'plus', 'data-act="role-add" data-title="إضافة موظف" data-role="employee"')) +
-      kpis([['كل الفريق', fmt(st.length), '', 'id'], ['نشطون', fmt(st.filter(function (p) { return p.is_active !== false; }).length), '', 'check'], ['موظفون', fmt(st.filter(function (p) { return p.role === 'employee'; }).length), '', 'box'], ['مشرفون', fmt(st.filter(function (p) { return p.role !== 'employee'; }).length), '', 'shield']]) +
-      card('قائمة الفريق', '<div style="margin-bottom:12px">' + tabsF(['الكل', 'مشرفون', 'موظفون'], f, 'staff') + '</div>' + (list.length ? table(['الاسم', 'الدور', 'المركز', 'الحالة', 'الهاتف', ''], list.map(function (p) { var nm = pname(p) || '—'; return ['<div class="cell-main">' + av(nm, 1) + '<div><div class="t">' + esc(nm) + '</div><div class="s" dir="ltr">' + esc(p.email || '') + '</div></div></div>', esc(ROLE_AR[p.role] || p.role), esc(cm[p.center_id] || '—'), pill(p.is_active === false ? 'موقوف' : 'نشط'), '<span class="num" dir="ltr">' + esc(p.phone || '—') + '</span>', state.role === 'super_admin' && p.id !== state.uid ? '<button class="btn btn-sm btn-ghost" data-act="toggle-active" data-id="' + p.id + '" data-val="' + (p.is_active === false ? '1' : '0') + '">' + (p.is_active === false ? 'تفعيل' : 'إيقاف') + '</button>' : ''];
+      kpis([['كل الفريق', fmt(st.length), '', 'id'], ['نشطون', fmt(st.filter(function (p) { return p.is_active !== false; }).length), '', 'check'], ['موظفون', fmt(st.filter(function (p) { return p.role === 'employee'; }).length), '', 'box'], ['مشرفون', fmt(st.filter(function (p) { return p.role === 'supervisor'; }).length), '', 'shield']]) +
+      card('قائمة الفريق', '<div style="margin-bottom:12px">' + tabsF(['الكل', 'مشرفون', 'مسؤولو مخازن', 'موظفون', 'كبار المراكز'], f, 'staff') + '</div>' + (list.length ? table(['الاسم', 'الدور', 'المركز', 'الحالة', 'الهاتف', ''], list.map(function (p) { var nm = pname(p) || '—'; return ['<div class="cell-main">' + av(nm, 1) + '<div><div class="t">' + esc(nm) + '</div><div class="s" dir="ltr">' + esc(p.email || '') + '</div></div></div>', esc(ROLE_AR[p.role] || p.role), esc(cm[p.center_id] || '—'), pill(p.is_active === false ? 'موقوف' : 'نشط'), '<span class="num" dir="ltr">' + esc(p.phone || '—') + '</span>', state.role === 'super_admin' && p.id !== state.uid ? '<button class="btn btn-sm btn-ghost" data-act="toggle-active" data-id="' + p.id + '" data-val="' + (p.is_active === false ? '1' : '0') + '">' + (p.is_active === false ? 'تفعيل' : 'إيقاف') + '</button>' : ''];
       })) + pager(list.length, st.length) : empty('لا يوجد أعضاء فريق')));
   };
 
   S.centers = async function () {
-    var r = await Promise.all([sel('centers', { order: 'created_at' }), sel('inventory'), sel('profiles')]);
-    var cen = r[0], inv = r[1], pr = r[2];
+    var r = await Promise.all([sel('centers', { order: 'created_at' }), sel('inventory'), sel('profiles'), safeSel('warehouses'), sel('donations', { order: 'created_at', limit: 1000 })]);
+    var cen = r[0], inv = r[1], pr = r[2], wh = r[3], don = r[4];
     var cards = cen.length ? '<div class="centers">' + cen.map(function (c) {
       var q = inv.filter(function (x) { return x.center_id === c.id; }).reduce(function (a, x) { return a + Number(x.quantity || 0); }, 0);
       var staff = pr.filter(function (p) { return p.center_id === c.id; }).length;
+      var w = wh.filter(function (x) { return x.center_id === c.id; })[0] || null;
+      var mgr = w && w.manager_id ? pname(pr.filter(function (p) { return p.id === w.manager_id; })[0]) : '';
+      var sup = pr.filter(function (p) { return p.center_id === c.id && p.role === 'supervisor'; })[0];
       var cap = Number(c.capacity || 0), pc = cap ? Math.min(100, Math.round(q * 100 / cap)) : 0, k = pc > 85 ? 'red' : pc > 70 ? 'warn' : '';
-      return '<div class="center"><div class="hd">' + av(c.name, 1) + '<span class="nm">' + esc(c.name) + '</span>' + (c.active === false ? '<span class="pill pill-mut">موقوف</span>' : (pc > 85 ? '<span class="pill pill-red">شبه ممتلئ</span>' : '<span class="pill pill-ok">متاح</span>')) + '</div>' +
+      var cg = donGroups(don.filter(function (d) { return d.center_id === c.id; }));
+      return '<div class="center" data-go="center/' + c.id + '" style="cursor:pointer"><div class="hd">' + av(c.name, 1) + '<span class="nm">' + esc(c.name) + '</span>' + (c.active === false ? '<span class="pill pill-mut">موقوف</span>' : (pc > 85 ? '<span class="pill pill-red">شبه ممتلئ</span>' : '<span class="pill pill-ok">متاح</span>')) + '</div>' +
         '<div class="st"><div><div class="v num">' + fmt(q) + '</div><div class="l">قطعة</div></div><div><div class="v num">' + staff + '</div><div class="l">موظفين</div></div><div><div class="v num">' + fmt(cap) + '</div><div class="l">السعة</div></div></div>' +
-        '<div class="cap"><span>الإشغال</span><b class="num">' + pc + '%</b></div><div class="track"><i class="' + k + '" style="width:' + pc + '%"></i></div><div class="tiny muted" style="margin-top:9px">' + esc(c.area || c.address || '') + '</div></div>';
+        '<div class="cap"><span>الإشغال</span><b class="num">' + pc + '%</b></div><div class="track"><i class="' + k + '" style="width:' + pc + '%"></i></div><div class="tiny muted" style="margin-top:9px">' + esc(c.area || c.address || '') + '</div>' +
+        '<div class="info-list" style="margin-top:8px;border-top:1px solid var(--line);padding-top:8px">' +
+          '<div class="row"><span class="k">المخزن</span><span class="v">' + esc(w ? w.name : '—') + '</span></div>' +
+          '<div class="row"><span class="k">مسؤول المخزن</span><span class="v">' + esc(mgr || '—') + '</span></div>' +
+          '<div class="row"><span class="k">المشرف</span><span class="v">' + esc(sup ? pname(sup) : '—') + '</span></div>' +
+        '</div>' +
+        '<div class="st" style="border-top:1px solid var(--line);padding-top:10px;margin-top:2px">' +
+          '<div><div class="v num">' + fmt(cg.review.length) + '</div><div class="l">قيد المراجعة</div></div>' +
+          '<div><div class="v num">' + fmt(cg.arrived.length) + '</div><div class="l">وصل</div></div>' +
+          '<div><div class="v num">' + fmt(cg.rejected.length) + '</div><div class="l">مرفوض</div></div>' +
+        '</div></div>';
     }).join('') + '</div>' : empty('لا توجد مراكز', 'أضف أول مركز من الزر أعلاه');
+    var none = don.filter(function (d) { return !d.center_id; });
+    var note = none.length ? '<div style="margin-top:14px">' + card('تبرعات بدون مركز', '<div class="page-sub" style="margin:0">' + fmt(none.length) + ' تبرع لم يُربط بمركز بعد، ولا يظهر داخل أي مركز حتى يستلمه أحدهم.</div>', '', btn('عرضها', 'ghost', '', 'data-go="donations"')) + '</div>' : '';
     return head('المراكز', 'مراكز الاستلام والتوزيع', btn('إضافة مركز', 'primary', 'plus', 'data-act="center-add"')) +
-      kpis([['مراكز', fmt(cen.length), '', 'pin'], ['نشطة', fmt(cen.filter(function (c) { return c.active !== false; }).length), '', 'check'], ['إجمالي القطع', fmt(inv.reduce(function (a, x) { return a + Number(x.quantity || 0); }, 0)), '', 'box'], ['السعة الكلية', fmt(cen.reduce(function (a, c) { return a + Number(c.capacity || 0); }, 0)), '', 'list']]) + cards;
+      kpis([['مراكز', fmt(cen.length), '', 'pin'], ['نشطة', fmt(cen.filter(function (c) { return c.active !== false; }).length), '', 'check'], ['إجمالي القطع', fmt(inv.reduce(function (a, x) { return a + Number(x.quantity || 0); }, 0)), '', 'box'], ['السعة الكلية', fmt(cen.reduce(function (a, c) { return a + Number(c.capacity || 0); }, 0)), '', 'list']]) + cards + note;
+  };
+
+  S.center = async function () {
+    var id = state.arg;
+    var r = await Promise.all([sel('centers'), sel('donations', { order: 'created_at', limit: 1000 }), sel('profiles'), safeSel('warehouses')]);
+    var cen = r[0], don = r[1], pr = r[2], wh = r[3];
+    var c = cen.filter(function (x) { return x.id === id; })[0];
+    if (!c) throw new Error('المركز غير موجود');
+    var mine = don.filter(function (d) { return d.center_id === id; });
+    var g = donGroups(mine);
+    var pcs = mine.reduce(function (a, d) { return a + dpieces(d); }, 0);
+    var w = wh.filter(function (x) { return x.center_id === c.id; })[0] || null;
+    var mgr = w && w.manager_id ? pname(pr.filter(function (p) { return p.id === w.manager_id; })[0]) : '';
+    var sup = pr.filter(function (p) { return p.center_id === c.id && p.role === 'supervisor'; })[0];
+    var f = state.f.center || 'الكل';
+    var map = { 'الكل': g.all, 'قيد المراجعة': g.review, 'وصل': g.arrived, 'مرفوض': g.rejected };
+    var list = map[f] || g.all;
+    var sub = [c.area || c.address, w ? 'المخزن: ' + w.name : null, mgr ? 'مسؤول المخزن: ' + mgr : null, sup ? 'المشرف: ' + pname(sup) : null].filter(Boolean).join(' · ');
+    var brk = ARRIVED.map(function (st) { var n = g.arrived.filter(function (d) { return d.status === st; }).length; return n ? st + ' ' + fmt(n) : null; }).filter(Boolean).join(' · ') || 'لا يوجد واصل بعد';
+    return head(c.name, sub, btn('تحليل المركز', 'ghost', 'chart', 'data-go="analytics/' + c.id + '"')) +
+      kpis([['كل التبرعات', fmt(g.all.length), fmt(pcs) + ' قطعة', 'gift'], ['قيد المراجعة', fmt(g.review.length), 'تحتاج قراراً', 'clock'], ['وصل', fmt(g.arrived.length), brk, 'check'], ['مرفوض', fmt(g.rejected.length), 'تبرعات مرفوضة', 'x']]) +
+      card('تبرعات المركز', '<div style="margin-bottom:12px">' + tabsF(['الكل', 'قيد المراجعة', 'وصل', 'مرفوض'], f, 'center') + '</div>' + (list.length ? table(DH, donationRows(list, profMap(pr)), list.map(function (d) { return '#/donation/' + d.id; })) + pager(list.length, g.all.length) : empty('لا توجد تبرعات في هذا التصنيف')), f);
   };
 
   S.supervisors = async function () {
     var r = await Promise.all([sel('profiles'), sel('centers')]);
     var cm = {}; r[1].forEach(function (c) { cm[c.id] = c.name; });
-    var sup = r[0].filter(function (p) { return p.role === 'admin' || p.role === 'super_admin'; });
+    var sup = r[0].filter(function (p) { return p.role === 'supervisor' || p.role === 'admin' || p.role === 'super_admin' || p.role === 'center_head'; });
     return head('المشرفون', 'حسابات المشرفين وصلاحياتهم', btn('إضافة مشرف', 'primary', 'plus', 'data-act="role-add" data-title="إضافة مشرف جديد" data-role="admin"')) +
-      kpis([['المشرفون', fmt(sup.length), '', 'shield'], ['مشرف عام', fmt(sup.filter(function (p) { return p.role === 'super_admin'; }).length), '', 'star'], ['مسؤولو مخازن', fmt(sup.filter(function (p) { return p.role === 'admin'; }).length), '', 'box'], ['موقوفون', fmt(sup.filter(function (p) { return p.is_active === false; }).length), '', 'x']]) +
-      card('كل المشرفين', sup.length ? table(['المشرف', 'البريد', 'المركز', 'الصلاحية', 'الحالة'], sup.map(function (p) { var nm = pname(p) || '—'; return ['<div class="cell-main">' + av(nm, 1) + '<div class="t">' + esc(nm) + '</div></div>', '<span dir="ltr">' + esc(p.email || '—') + '</span>', esc(cm[p.center_id] || 'كل المراكز'), p.role === 'super_admin' ? '<span class="pill pill-gold">مشرف عام</span>' : '<span class="pill pill-info">مسؤول مخزن</span>', pill(p.is_active === false ? 'موقوف' : 'نشط')]; })) : empty('لا يوجد مشرفون'));
+      kpis([['مشرفو المراكز', fmt(sup.filter(function (p) { return p.role === 'supervisor'; }).length), '', 'shield'], ['مشرف عام', fmt(sup.filter(function (p) { return p.role === 'super_admin'; }).length), '', 'star'], ['مسؤولو مخازن', fmt(sup.filter(function (p) { return p.role === 'admin'; }).length), '', 'box'], ['موقوفون', fmt(sup.filter(function (p) { return p.is_active === false; }).length), '', 'x']]) +
+      card('كل المشرفين', sup.length ? table(['المشرف', 'البريد', 'المركز', 'الصلاحية', 'الحالة'], sup.map(function (p) { var nm = pname(p) || '—'; return ['<div class="cell-main">' + av(nm, 1) + '<div class="t">' + esc(nm) + '</div></div>', '<span dir="ltr">' + esc(p.email || '—') + '</span>', esc(cm[p.center_id] || 'كل المراكز'), p.role === 'super_admin' ? '<span class="pill pill-gold">مشرف عام</span>' : (p.role === 'center_head' ? '<span class="pill pill-gold">كبير مركز</span>' : p.role === 'supervisor' ? '<span class="pill pill-info">مشرف مركز</span>' : '<span class="pill pill-info">مسؤول مخزن</span>'), pill(p.is_active === false ? 'موقوف' : 'نشط')]; })) : empty('لا يوجد مشرفون'));
+  };
+
+  S.analytics = async function () {
+    var arg = state.arg || null;
+    var res = await sb.rpc('center_analytics', { p_center: arg });
+    if (res && res.error) throw new Error(res.error.message);
+    var d = (res && res.data) || {};
+    var k = d.kpis || {}, tr = d.trend || [], stt = d.statuses || {}, cmp = d.centers || null;
+    var isSuper = allCenters();
+    var title = d.center ? ('تحليل ' + d.center.name) : 'تحليل المراكز';
+    var sub = d.center ? [d.center.warehouse, d.center.supervisor ? 'المشرف: ' + d.center.supervisor : null, d.center.manager ? 'مسؤول المخزن: ' + d.center.manager : null].filter(Boolean).join(' · ') : 'كل المراكز في شاشة واحدة';
+    var switcher = '';
+    if (isSuper && cmp && cmp.length) {
+      var chips = [['', 'كل المراكز']].concat(cmp.map(function (c) { return [c.id, c.name]; }));
+      switcher = '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px">' + chips.map(function (c) {
+        return '<button class="btn btn-sm ' + ((arg || '') === c[0] ? 'btn-primary' : 'btn-ghost') + '" data-go="analytics' + (c[0] ? '/' + c[0] : '') + '">' + esc(c[1]) + '</button>';
+      }).join('') + '</div>';
+    }
+    var maxP = 1; tr.forEach(function (t) { if (Number(t.pieces) > maxP) maxP = Number(t.pieces); });
+    var bars = tr.length ? '<div style="display:flex;gap:10px;align-items:flex-end;padding-top:6px">' + tr.map(function (t) {
+      var h = Math.max(3, Math.round(Number(t.pieces) * 110 / maxP));
+      return '<div style="flex:1;text-align:center"><div class="num" style="font-size:11px;font-weight:800;margin-bottom:5px">' + fmt(t.pieces) + '</div>' +
+        '<div style="height:110px;display:flex;align-items:flex-end"><div style="width:100%;height:' + h + 'px;background:var(--accent);opacity:.85;border-radius:8px 8px 2px 2px"></div></div>' +
+        '<div style="font-size:10.5px;color:var(--muted);margin-top:7px">' + esc(DAYS_AR[Number(String(t.m).slice(5, 7)) - 1] || t.m) + '</div></div>';
+    }).join('') + '</div>' : empty('لا توجد بيانات بعد');
+    var keys = Object.keys(stt);
+    var stHtml = keys.length ? '<div style="display:flex;gap:8px;flex-wrap:wrap">' + keys.map(function (key) {
+      return '<span class="pill pill-' + (SC[key] || 'mut') + '"><i></i>' + esc(key) + ' · ' + fmt(stt[key]) + '</span>';
+    }).join('') + '</div>' : '<div class="page-sub">لا توجد تبرعات في هذا النطاق بعد</div>';
+    var cmpHtml = (isSuper && cmp && cmp.length) ? card('مقارنة المراكز', table(['المركز', 'المخزن', 'تبرعات', 'قطع', 'متبرعون', 'أسر', 'دخل المخزن', 'خرج', 'رصيد'],
+      cmp.map(function (c) { return [esc(c.name), esc(c.warehouse || '—'), '<span class="num">' + fmt(c.donations) + '</span>', '<span class="num">' + fmt(c.pieces) + '</span>', '<span class="num">' + fmt(c.donors) + '</span>', '<span class="num">' + fmt(c.families) + '</span>', '<span class="num">' + fmt(c.in_pieces) + '</span>', '<span class="num">' + fmt(c.out_pieces) + '</span>', '<span class="num">' + fmt(c.stock) + '</span>']; }))) : '';
+    return head(title, sub, '') + switcher +
+      kpis([['تبرعات', fmt(k.donations || 0), 'في هذا النطاق', 'gift'], ['قطع', fmt(k.pieces || 0), 'إجمالي القطع', 'box'], ['متبرعون', fmt(k.donors || 0), 'مختلفون', 'users'], ['أسر', fmt(k.families_verified || 0) + ' / ' + fmt(k.families || 0), 'موثّقة / الكل', 'heart']]) +
+      kpis([['دخل المخزن', fmt(k.in_pieces || 0), 'قطعة مقبولة', 'down'], ['خرج من المخزن', fmt(k.out_pieces || 0), 'شحنات مسلّمة', 'truck'], ['رصيد المخزن', fmt(k.stock || 0), 'قطعة متاحة', 'box'], ['تم توزيعها', fmt(k.distributed || 0), 'سجل توزيع', 'check']]) +
+      card('الحركة خلال 6 شهور', bars, 'قطع') +
+      card('حالات التبرعات', stHtml) +
+      cmpHtml;
   };
 
   S.ratings = async function () {
@@ -463,24 +598,48 @@
   };
 
   S.donors = async function () {
-    var r = await Promise.all([sel('donations', { order: 'created_at', limit: 1000 }), sel('profiles')]);
-    var pm = profMap(r[1]), g = {};
-    r[0].forEach(function (d) { var k = d.donor_id || d.user_id || d.donor_name || d.id; g[k] = g[k] || { k: k, n: 0, p: 0, last: d.created_at, d: d }; g[k].n++; g[k].p += dpieces(d); if (d.created_at > g[k].last) g[k].last = d.created_at; });
-    var list = Object.keys(g).map(function (k) { return g[k]; }).sort(function (a, b) { return b.p - a.p; });
-    return head('المتبرعين', 'كل من تبرع عبر Sotra', btn('تصدير', 'ghost', 'down', 'data-act="export" data-what="donors"')) +
-      kpis([['المتبرعون', fmt(list.length), '', 'users'], ['تبرعات', fmt(r[0].length), '', 'gift'], ['متكررون', fmt(list.filter(function (x) { return x.n > 1; }).length), '', 'star'], ['متوسط القطع', list.length ? (r[0].reduce(function (a, d) { return a + dpieces(d); }, 0) / (r[0].length || 1)).toFixed(1) : '0', 'لكل تبرع', 'box']]) +
-      card('قائمة المتبرعين', list.length ? table(['المتبرع', 'التبرعات', 'القطع', 'آخر تبرع'], list.map(function (x) { var nm = dname(x.d, pm); return ['<div class="cell-main">' + av(nm) + '<div class="t">' + esc(nm) + '</div></div>', '<span class="num">' + x.n + '</span>', '<span class="num">' + fmt(x.p) + '</span>', '<span class="muted tiny">' + day(x.last) + '</span>']; })) + pager(list.length, list.length) : empty('لا يوجد متبرعون بعد'));
+    var r = await Promise.all([sel('profiles'), sel('donations', { order: 'created_at', limit: 2000 })]);
+    var pm = profMap(r[0]), don = r[1], agg = {};
+    don.forEach(function (d) {
+      var k = d.donor_id || d.user_id || ('name:' + (d.donor_name || ''));
+      agg[k] = agg[k] || { n: 0, p: 0, last: null };
+      agg[k].n++; agg[k].p += dpieces(d);
+      if (!agg[k].last || String(d.created_at) > String(agg[k].last)) agg[k].last = d.created_at;
+    });
+    var list = r[0].filter(function (p) { return p.role === 'donor'; }).map(function (p) {
+      var a = agg[p.id] || { n: 0, p: 0, last: null };
+      return { p: p, n: a.n, pcs: a.p, last: a.last };
+    });
+    Object.keys(agg).forEach(function (k) {
+      if (pm[k] || k.indexOf('name:') !== 0) return;
+      list.push({ p: { full_name: k.slice(5), email: '', phone: '', city: '' }, n: agg[k].n, pcs: agg[k].p, last: agg[k].last });
+    });
+    list.sort(function (a, b) { return b.pcs - a.pcs; });
+    var withDon = list.filter(function (x) { return x.n > 0; }).length;
+    var active = list.filter(function (x) { return x.p.is_active !== false; }).length;
+    return head('المتبرعون', 'كل من سجّل كمتبرع، ومن تبرع فعلًا', btn('تصدير', 'ghost', 'down', 'data-act="export" data-what="donors"')) +
+      kpis([['المتبرعون', fmt(list.length), '', 'users'], ['نشطون', fmt(active), '', 'check'], ['تبرعوا فعلًا', fmt(withDon), '', 'gift'], [arVerb(list.length - withDon, 'لم يتبرع بعد', 'لم يتبرعوا بعد'), fmt(list.length - withDon), 'بانتظار أول تبرع', 'clock']]) +
+      card('قائمة المتبرعين', list.length ? table(['المتبرع', 'البريد', 'الهاتف', 'المدينة', 'التبرعات', 'القطع', 'آخر تبرع'], list.map(function (x) {
+        var nm = pname(x.p) || 'متبرع';
+        return ['<div class="cell-main">' + av(nm) + '<div><div class="t">' + esc(nm) + '</div>' + (x.p.is_active === false ? '<div class="s">موقوف</div>' : '') + '</div></div>',
+          '<span class="muted tiny" dir="ltr">' + esc(x.p.email || '—') + '</span>',
+          '<span class="num" dir="ltr">' + esc(x.p.phone || '—') + '</span>',
+          esc(x.p.city || '—'),
+          '<span class="num">' + fmt(x.n) + '</span>',
+          '<span class="num">' + fmt(x.pcs) + '</span>',
+          '<span class="muted tiny">' + (x.last ? day(x.last) : '—') + '</span>'];
+      })) + pager(list.length, list.length) : empty('لا يوجد متبرعون بعد'));
   };
 
   S.beneficiaries = async function () {
     var fam = (await sel('families', { order: 'created_at' })).filter(function (x) { return x.status === 'موثّقة'; });
     return head('المستفيدين', 'الأسر الموثّقة المستفيدة', btn('تصدير', 'ghost', 'down', 'data-act="export" data-what="families"')) +
       kpis([['أسر موثّقة', fmt(fam.length), '', 'heart'], ['أفراد', fmt(fam.reduce(function (a, x) { return a + Number(x.members_count || 0); }, 0)), '', 'users']]) +
-      card('الأسر المستفيدة', fam.length ? table(['الأسرة', 'المنطقة', 'الأفراد', 'تاريخ التوثيق'], fam.map(function (x) { return ['<div class="cell-main">' + av(x.head_name || 'أ') + '<div class="t">' + esc(x.head_name) + '</div></div>', esc(x.area || '—'), '<span class="num">' + fmt(x.members_count) + '</span>', '<span class="muted tiny">' + day(x.verified_at || x.created_at) + '</span>']; }), fam.map(function (x) { return '#/family/' + x.id; })) + pager(fam.length, fam.length) : empty('لا توجد أسر موثّقة بعد'));
+      card('الأسر المستفيدة', fam.length ? table(['الأسرة', 'المنطقة', 'الأفراد', 'تاريخ التوثيق'], fam.map(function (x) { return ['<div class="cell-main">' + av(x.head_name || 'أ') + '<div class="t">' + esc(x.head_name) + '</div></div>', esc(x.area || '—'), '<span class="num">' + (x.members_count == null ? '—' : fmt(x.members_count)) + '</span>', '<span class="muted tiny">' + day(x.verified_at || x.created_at) + '</span>']; }), fam.map(function (x) { return '#/family/' + x.id; })) + pager(fam.length, fam.length) : empty('لا توجد أسر موثّقة بعد'));
   };
 
   S.settings = async function () {
-    var roleName = state.role === 'super_admin' ? 'مشرف عام' : 'مسؤول مخزن';
+    var roleName = ROLE_AR[state.role] || 'مشرف';
     var profile =
       '<div class="profile-card card" style="max-width:560px">' +
         '<div class="profile-top"><span class="av" style="width:52px;height:52px;font-size:17px">' + esc((state.name || 'S').charAt(0)) + '</span>' +
@@ -492,7 +651,7 @@
           '<div class="row"><span class="k">الاسم بالكامل</span><span class="v">' + esc(state.name) + '</span></div>' +
           '<div class="row"><span class="k">البريد الإلكتروني</span><span class="v" dir="ltr">' + esc(state.email || '—') + '</span></div>' +
           '<div class="row"><span class="k">الصلاحية</span><span class="v">' + roleName + '</span></div>' +
-          '<div class="row"><span class="k">نطاق الوصول</span><span class="v">' + (state.role === 'super_admin' ? 'كل المراكز' : 'مركز واحد') + '</span></div>' +
+          '<div class="row"><span class="k">نطاق الوصول</span><span class="v">' + (allCenters() ? 'كل المراكز' : esc(state.centerName || 'لم يُحدد بعد')) + '</span></div>' +
         '</div>' +
       '</div>';
     var security =
@@ -517,6 +676,52 @@
     var p = { status: el.dataset.status }; if (p.status === 'موثّقة') { p.verified_by = state.uid; p.verified_at = new Date().toISOString(); }
     await mut(sb.from('families').update(p).eq('id', el.dataset.id)); toast('تم تحديث حالة الأسرة'); await render();
   };
+  function childForm(familyId, child) {
+    var c = child || {};
+    openModal(child ? 'تعديل بيانات الطفل' : 'إضافة طفل',
+      fld('c-name', 'اسم الطفل', 'text', 'الاسم', c.name) +
+      '<div class="two">' + fld('c-birth', 'تاريخ الميلاد', 'date', '', c.birth_date) + sfld('c-gender', 'الجنس', [['ولد', 'ولد'], ['بنت', 'بنت']], c.gender) + '</div>' +
+      '<div class="two">' + fld('c-size', 'المقاس', 'text', 'مثال: 4 سنوات', c.size_label) + sfld('c-cert', 'شهادة الميلاد', [['0', 'غير مسجلة'], ['1', 'مسجلة']], c.birth_certificate ? '1' : '0') + '</div>',
+      child ? 'حفظ' : 'إضافة', async function () {
+        var name = V('c-name'); if (!name) throw new Error('اكتب اسم الطفل');
+        var bd = V('c-birth') || null;
+        var rec = { name: name, birth_date: bd, age_years: bd ? ageFromBirth(bd) : null, gender: V('c-gender') || null, size_label: V('c-size') || null, birth_certificate: V('c-cert') === '1' };
+        if (child) {
+          await mut(sb.from('family_children').update(rec).eq('id', child.id));
+          toast('تم حفظ بيانات الطفل');
+        } else {
+          rec.family_id = familyId;
+          await mut(sb.from('family_children').insert(rec));
+          var kids = await safeSel('family_children', { eq: [['family_id', familyId]] });
+          var fam = await one('families', familyId);
+          var need = kids.length + 1;
+          if (fam && (fam.members_count == null || Number(fam.members_count) < need)) {
+            await mut(sb.from('families').update({ members_count: need }).eq('id', familyId));
+          }
+          toast('تمت إضافة الطفل');
+        }
+      });
+  }
+  ACT['child-add'] = function (el) { childForm(el.dataset.family, null); };
+  ACT['child-edit'] = async function (el) {
+    var r = await sb.from('family_children').select('*').eq('id', el.dataset.id).maybeSingle();
+    if (r && r.data) childForm(el.dataset.family, r.data);
+  };
+  ACT['child-cert'] = async function (el) {
+    await mut(sb.from('family_children').update({ birth_certificate: el.dataset.val === '1' }).eq('id', el.dataset.id));
+    toast('تم تحديث شهادة الميلاد'); await render();
+  };
+  ACT['child-del'] = function (el) {
+    openModal('حذف طفل', '<p class="page-sub">سيتم حذف بيانات هذا الطفل من الأسرة، ولا يمكن الرجوع بعد الحفظ.</p>', 'حذف', async function () {
+      await mut(sb.from('family_children').delete().eq('id', el.dataset.id));
+      toast('تم حذف الطفل');
+    });
+  };
+  ACT['notif-read'] = async function (el) {
+    var id = el.dataset.id; if (!id) return;
+    await mut(sb.from('notifications').update({ is_read: true }).eq('id', id));
+    await loadNotifs(); await render();
+  };
   ACT['toggle-active'] = async function (el) { await mut(sb.from('profiles').update({ is_active: el.dataset.val === '1' }).eq('id', el.dataset.id)); await render(); };
   ACT['ship-next'] = async function (el) { await mut(sb.from('shipments').update({ status: el.dataset.status }).eq('id', el.dataset.id)); toast('تم تحديث الشحنة'); await render(); };
   ACT.export = async function (el) {
@@ -530,9 +735,9 @@
     else if (w === 'donors') { var dd = await sel('donations'); var g = {}; dd.forEach(function (x) { var n = dname(x, pm); g[n] = (g[n] || 0) + dpieces(x); }); csv('sotra-donors', ['المتبرع', 'القطع'], Object.keys(g).map(function (k) { return [k, g[k]]; })); }
   };
   ACT['fam-add'] = async function () {
-    openModal('إضافة أسرة', fld('f-name', 'اسم رب/ة الأسرة', 'text', 'الاسم') + '<div class="two">' + fld('f-phone', 'الهاتف', 'tel', '+20') + fld('f-members', 'عدد الأفراد', 'number', '4') + '</div>' + fld('f-area', 'المنطقة', 'text', 'المنطقة') + fld('f-addr', 'العنوان', 'text', 'العنوان'), 'إضافة الأسرة', async function () {
+    openModal('إضافة أسرة', fld('f-name', 'اسم رب/ة الأسرة', 'text', 'الاسم') + '<div class="two">' + fld('f-phone', 'الهاتف', 'tel', '+20') + fld('f-email', 'البريد الإلكتروني', 'email', 'name@example.com') + fld('f-members', 'عدد الأفراد', 'number', '4') + '</div>' + fld('f-area', 'المنطقة', 'text', 'المنطقة') + fld('f-addr', 'العنوان', 'text', 'العنوان') + sfld('f-income', 'مستوى الدخل', [['منخفض', 'منخفض'], ['محدود', 'محدود'], ['متوسط', 'متوسط'], ['جيد', 'جيد']]), 'إضافة الأسرة', async function () {
       if (!V('f-name')) throw new Error('اكتب اسم الأسرة');
-      await mut(sb.from('families').insert({ head_name: V('f-name'), phone: V('f-phone'), members_count: Number(V('f-members')) || 1, area: V('f-area'), address: V('f-addr'), status: 'قيد التحقق' }));
+      await mut(sb.from('families').insert({ head_name: V('f-name'), phone: V('f-phone') || null, email: V('f-email') || null, members_count: V('f-members') ? Number(V('f-members')) : null, area: V('f-area'), address: V('f-addr'), status: 'قيد التحقق', income_level: V('f-income') }));
     });
   };
   ACT['center-add'] = async function () {
@@ -562,7 +767,7 @@
   ACT['inv-edit'] = ACT['inv-add'];
   ACT['role-add'] = async function (el) {
     var co = await centerOpts('كل المراكز');
-    openModal(el.dataset.title, '<p class="page-sub" style="margin-bottom:12px">يجب أن يكون الحساب مسجّلاً في التطبيق أولاً. اكتب بريده لتحديد صلاحيته.</p>' + fld('r-email', 'البريد الإلكتروني', 'email', 'name@sotra.org') + '<div class="two">' + sfld('r-role', 'الصلاحية', [['employee', 'موظف'], ['admin', 'مسؤول مخزن'], ['super_admin', 'مشرف عام']], el.dataset.role) + sfld('r-center', 'المركز', co) + '</div>', 'حفظ الصلاحية', async function () {
+    openModal(el.dataset.title, '<p class="page-sub" style="margin-bottom:12px">يجب أن يكون الحساب مسجّلاً في التطبيق أولاً. اكتب بريده لتحديد صلاحيته.</p>' + fld('r-email', 'البريد الإلكتروني', 'email', 'name@sotra.org') + '<div class="two">' + sfld('r-role', 'الصلاحية', [['employee', 'موظف'], ['admin', 'مسؤول مخزن'], ['supervisor', 'مشرف مركز'], ['center_head', 'كبير مركز'], ['super_admin', 'مشرف عام']], el.dataset.role) + sfld('r-center', 'المركز', co) + '</div>', 'حفظ الصلاحية', async function () {
       if (!V('r-email')) throw new Error('اكتب البريد الإلكتروني');
       await mut(sb.rpc('set_user_role', { p_email: V('r-email'), p_role: V('r-role'), p_center: V('r-center') || null })); toast('تم تحديث الصلاحية');
     });
@@ -586,7 +791,10 @@
   function allowed(s) {
     if (s === 'settings') return true;
     var base = PARENT[s] || s;
-    return NAV[state.role].some(function (g) { return g[1].some(function (i) { return i[0] === base || i[0] === s; }); });
+    var groups = NAV[state.role] || [];
+    var has = function (key) { return groups.some(function (g) { return g[1].some(function (i) { return i[0] === key; }); }); };
+    // a family file opens from the beneficiaries screen too
+    return has(base) || has(s) || (base === 'families' && has('beneficiaries'));
   }
   var renderSeq = 0;
   function skLine(w, h, extra) { return '<div class="sk sk-line ' + (w || '') + (h ? ' ' + h : '') + '"' + (extra ? ' style="' + extra + '"' : '') + '></div>'; }
@@ -654,11 +862,34 @@
       if (fn) { Promise.resolve(fn(a)).catch(function (err) { toast('تعذر تنفيذ الإجراء: ' + err.message); }); return; }
     }
     var r = e.target.closest('tr[data-href]'); if (r) { location.hash = r.getAttribute('data-href'); return; }
+    if (e.target.closest('#bell-btn')) { var pnl = document.getElementById('notif-panel'); if (pnl) pnl.innerHTML = pnl.innerHTML ? '' : notifPanel(); return; }
     if (e.target.closest('#menu-btn')) { document.getElementById('sidebar').classList.toggle('open'); document.getElementById('app').classList.toggle('drawer-open'); return; }
     if (e.target.closest('#logout')) { (sb ? withTimeout(sb.auth.signOut(), 5000) : Promise.resolve()).then(function () { location.href = 'login.html'; }); return; }
     if (document.getElementById('app').classList.contains('drawer-open') && !e.target.closest('#sidebar')) { document.getElementById('sidebar').classList.remove('open'); document.getElementById('app').classList.remove('drawer-open'); }
   });
   window.addEventListener('hashchange', fromHash);
+
+  /* ---------- notifications ---------- */
+  async function loadNotifs() {
+    try {
+      var q = sb.from('notifications').select('*').order('created_at', { ascending: false }).limit(40);
+      if (state.role !== 'super_admin') q = q.eq('user_id', state.uid);
+      var r = await withTimeout(q, 8000);
+      state.notifs = r && !r.__timeout && r.data ? r.data : [];
+      state.unread = state.notifs.filter(function (n) { return !n.is_read; }).length;
+    } catch (e) { state.notifs = []; state.unread = 0; }
+  }
+  function notifPanel() {
+    var list = state.notifs || [];
+    var body = list.length ? list.map(function (n) {
+      return '<div data-act="notif-read" data-id="' + n.id + '" style="padding:11px 13px;border-bottom:1px solid var(--line);cursor:pointer' + (n.is_read ? ';opacity:.6' : '') + '">' +
+        '<div style="font-size:12.5px;font-weight:800;margin-bottom:3px">' + esc(n.title || '') + '</div>' +
+        '<div style="font-size:11.5px;color:var(--ink-2);line-height:1.7">' + esc(n.message || '') + '</div>' +
+        '<div style="font-size:10.5px;color:var(--muted);margin-top:5px">' + esc(day(n.created_at)) + '</div></div>';
+    }).join('') : '<div style="padding:24px 14px;text-align:center;color:var(--muted);font-size:12px">لا توجد إشعارات</div>';
+    return '<div style="position:absolute;top:58px;left:18px;width:340px;max-height:430px;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:0 18px 44px rgba(24,38,32,.16);z-index:80;text-align:right" dir="rtl">' +
+      '<div style="padding:12px 14px;border-bottom:1px solid var(--line);font-size:12.5px;font-weight:800">الإشعارات' + (state.unread ? ' · ' + state.unread + ' جديد' : '') + '</div>' + body + '</div>';
+  }
 
   /* ---------- boot: real Supabase session only ---------- */
   async function boot() {
@@ -674,12 +905,18 @@
       var role = row && row.role ? row.role : null;
       // The role comes only from the profiles table. Signup metadata is user-writable,
       // so it must never be trusted as a source of privileges.
-      if (role !== 'admin' && role !== 'super_admin') {
+      if (role !== 'admin' && role !== 'super_admin' && role !== 'supervisor' && role !== 'center_head') {
         try { await withTimeout(sb.auth.signOut(), 6000); } catch (e) {}
         location.href = 'login.html?err=role'; return;
       }
       state.role = role; state.uid = session.user.id; state.email = session.user.email;
+      state.center = row && row.center_id ? row.center_id : null;
       state.name = ((row && (row.full_name || row.name)) || session.user.email || '').trim() || 'مشرف';
+      if (state.center) {
+        try { var cq = await withTimeout(sb.from('centers').select('name').eq('id', state.center).maybeSingle(), 8000); state.centerName = cq && !cq.__timeout && cq.data ? cq.data.name : ''; } catch (e) {}
+      }
+      try { await withTimeout(sb.rpc('generate_notifications'), 8000); } catch (e) {}
+      await loadNotifs();
       await fromHash();
     } catch (err) {
       document.getElementById('page').innerHTML = '<div class="card card-pad" style="max-width:520px;margin:40px auto;text-align:center"><h3 style="font-size:16px;font-weight:800;margin-bottom:6px">تعذر تحميل لوحة التحكم</h3><p class="page-sub">' + esc(err && err.message ? err.message : 'خطأ غير متوقع') + '</p><a class="btn btn-primary" href="login.html" style="margin-top:14px">العودة لتسجيل الدخول</a></div>';
