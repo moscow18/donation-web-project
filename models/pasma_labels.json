@@ -1,0 +1,25 @@
+{
+  "source": "Prikol5ist/pasma (Apache-2.0), pico 256 int8 ONNX export",
+  "input_size": 256,
+  "coarse_categories": ["TOP", "BOTTOM", "OUTERWEAR", "FOOTWEAR", "FULL_BODY", "ACCESSORY"],
+  "garment_types": ["T_SHIRT", "SHIRT", "BLOUSE", "SWEATER", "HOODIE", "PANTS", "JEANS", "SHORTS", "SKIRT", "JACKET", "COAT", "VEST", "DRESS", "SHOES", "BOOTS", "SNEAKERS", "SANDALS", "ACCESSORY", "HAT", "SCARF"],
+  "type_to_coarse": {
+    "T_SHIRT": "TOP", "SHIRT": "TOP", "BLOUSE": "TOP", "SWEATER": "TOP", "HOODIE": "TOP",
+    "PANTS": "BOTTOM", "JEANS": "BOTTOM", "SHORTS": "BOTTOM", "SKIRT": "BOTTOM",
+    "JACKET": "OUTERWEAR", "COAT": "OUTERWEAR", "VEST": "OUTERWEAR",
+    "DRESS": "FULL_BODY",
+    "SHOES": "FOOTWEAR", "BOOTS": "FOOTWEAR", "SNEAKERS": "FOOTWEAR", "SANDALS": "FOOTWEAR",
+    "ACCESSORY": "ACCESSORY", "HAT": "ACCESSORY", "SCARF": "ACCESSORY"
+  },
+  "app_category": {
+    "TOP": "ملابس", "BOTTOM": "ملابس", "OUTERWEAR": "ملابس", "FULL_BODY": "ملابس",
+    "FOOTWEAR": "أحذية", "ACCESSORY": "أخرى"
+  },
+  "ar": {
+    "T_SHIRT": "تيشرت", "SHIRT": "قميص", "BLOUSE": "بلوزة", "SWEATER": "بلوفر", "HOODIE": "هودي",
+    "PANTS": "بنطلون", "JEANS": "جينز", "SHORTS": "شورت", "SKIRT": "جيبة",
+    "JACKET": "جاكيت", "COAT": "بالطو", "VEST": "فيست", "DRESS": "فستان",
+    "SHOES": "حذاء", "BOOTS": "بوت", "SNEAKERS": "سنيكرز", "SANDALS": "صندل",
+    "ACCESSORY": "إكسسوار", "HAT": "طاقية", "SCARF": "كوفية"
+  }
+}
