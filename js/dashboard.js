@@ -48,25 +48,25 @@
   var NAV = {
     super_admin: [
       ['', [['home','الرئيسية','home']]],
-      ['العمليات', [['donations','التبرعات','gift'],['inventory','المخزون','box']]],
+      ['العمليات', [['donations','التبرعات','gift'],['inventory','المخزون','box'],['scan','مسح القطعة','camera']]],
       ['المجتمع', [['donors','المتبرعين','users'],['families','الأسر','heart'],['ratings','التقييمات','star']]],
       ['الإدارة', [['analytics','تحليل المراكز','chart'],['staff','الموظفون','id'],['centers','المراكز','pin'],['reports','التقارير','doc'],['supervisors','المشرفون','shield']]]
     ],
     admin: [
       ['', [['home','الرئيسية','home']]],
-      ['العمليات', [['needs','طلبات الاحتياجات','list'],['shipments','الشحنات','truck'],['donations','التبرعات','gift'],['inventory','المخزون','box']]],
+      ['العمليات', [['needs','طلبات الاحتياجات','list'],['shipments','الشحنات','truck'],['donations','التبرعات','gift'],['inventory','المخزون','box'],['scan','مسح القطعة','camera']]],
       ['المجتمع', [['donors','المتبرعين','users'],['beneficiaries','المستفيدين','heart']]],
       ['التحليلات', [['analytics','تحليل مركزك','chart']]]
     ],
     center_head: [
       ['', [['home','الرئيسية','home']]],
-      ['العمليات', [['needs','طلبات الاحتياجات','list'],['shipments','الشحنات','truck'],['donations','التبرعات','gift'],['inventory','المخزون','box']]],
+      ['العمليات', [['needs','طلبات الاحتياجات','list'],['shipments','الشحنات','truck'],['donations','التبرعات','gift'],['inventory','المخزون','box'],['scan','مسح القطعة','camera']]],
       ['المجتمع', [['donors','المتبرعين','users'],['beneficiaries','المستفيدين','heart']]],
       ['التحليلات', [['analytics','تحليل مركزك','chart'],['reports','التقارير','doc']]]
     ],
     supervisor: [
       ['', [['home','الرئيسية','home']]],
-      ['العمليات', [['needs','طلبات الاحتياجات','list'],['shipments','الشحنات','truck'],['donations','التبرعات','gift'],['inventory','المخزون','box']]],
+      ['العمليات', [['needs','طلبات الاحتياجات','list'],['shipments','الشحنات','truck'],['donations','التبرعات','gift'],['inventory','المخزون','box'],['scan','مسح القطعة','camera']]],
       ['المجتمع', [['donors','المتبرعين','users'],['beneficiaries','المستفيدين','heart']]],
       ['التحليلات', [['analytics','تحليل مركزك','chart']]]
     ]
@@ -74,7 +74,7 @@
   var TITLES = {
     home:'الرئيسية',donations:'التبرعات',donation:'تفاصيل التبرع',inventory:'المخزون',families:'الأسر',family:'ملف الأسرة',
     staff:'الموظفون',centers:'المراكز',supervisors:'المشرفون',ratings:'التقييمات',reports:'التقارير',
-    needs:'طلبات الاحتياجات',shipments:'الشحنات','new-shipment':'شحنة جديدة',donors:'المتبرعين',beneficiaries:'المستفيدين',settings:'الإعدادات',analytics:'تحليل المراكز',center:'تفاصيل المركز'
+    needs:'طلبات الاحتياجات',scan:'مسح القطعة',shipments:'الشحنات','new-shipment':'شحنة جديدة',donors:'المتبرعين',beneficiaries:'المستفيدين',settings:'الإعدادات',analytics:'تحليل المراكز',center:'تفاصيل المركز'
   };
   var PARENT = { donation:'donations', family:'families', 'new-shipment':'shipments', center:'centers' };
 
@@ -787,6 +787,91 @@
     toast(status === 'مسودة' ? 'تم حفظ المسودة' : 'تم تأكيد الشحنة وخصم الكميات'); go('shipments');
   };
 
+  /* ---------- scan: Pasma garment suggestion, confirmed by the employee ---------- */
+  var SCAN_CAT = { TOP: 'ملابس', BOTTOM: 'ملابس', OUTERWEAR: 'ملابس', FULL_BODY: 'ملابس', FOOTWEAR: 'أحذية', ACCESSORY: 'أخرى' };
+
+  S.scan = function () {
+    return head('مسح القطعة', 'صوّر القطعة، والموديل يقترح نوعها، وأنت اللي تعتمد') +
+      card('صورة القطعة',
+        '<div id="scan-drop" style="border:2px dashed var(--line);border-radius:var(--r-in);padding:26px;text-align:center;cursor:pointer;background:#FBFAF7">' +
+          '<div class="strong" style="font-size:13.5px">اضغط لتصوير القطعة أو اختيار صورة</div>' +
+          '<div class="tiny muted" style="margin-top:6px">الصورة تتحلل على الجهاز نفسه ولا تترفع لأي مكان</div>' +
+        '</div>' +
+        '<input id="scan-file" type="file" accept="image/*" capture="environment" style="display:none">' +
+        '<div id="scan-preview" style="margin-top:14px"></div>') +
+      '<div id="scan-out"></div>';
+  };
+
+  function scanForm(top, r, co) {
+    var cat = SCAN_CAT[top.coarse] || 'أخرى';
+    var chips = r.top.map(function (t, i) {
+      var on = i === 0;
+      return '<div style="display:flex;align-items:center;gap:8px;padding:7px 13px;border:1px solid ' + (on ? 'var(--sage)' : 'var(--line)') + ';border-radius:var(--r-pill);background:' + (on ? 'var(--accent-soft)' : '#fff') + '">' +
+        '<b style="font-size:12.5px">' + esc(t.ar) + '</b><span class="num tiny muted">' + (t.score < 0.005 ? '<1' : Math.round(t.score * 100)) + '%</span></div>';
+    }).join('');
+    var ages = AGES.map(function (a) { return [a, a]; });
+    return card('اقتراح الموديل',
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">' + chips + '</div>' +
+      '<div class="tiny" style="margin-top:10px;color:var(--warn)">اقتراح آلي من صورة واحدة، ومش بيتحفظ لوحده. راجعه وعدّل اللي تحبه وبعدين احفظ.</div>',
+      (r.ms >= 1000 ? (r.ms / 1000).toFixed(1) + ' ث' : r.ms + ' م.ث')) +
+      card('تأكيد الإدخال',
+        '<div class="two">' + sfld('s-cat', 'الفئة', ['ملابس', 'أحذية', 'ألعاب', 'أدوات مدرسية', 'بطاطين', 'أخرى'], cat) + fld('s-sub', 'الصنف', 'text', 'قميص', top.ar) + '</div>' +
+        '<div class="two">' + sfld('s-age', 'العمر', [['', 'غير محدد']].concat(ages), '') + sfld('s-center', 'المركز', co, state.center || '') + '</div>' +
+        '<div class="two">' + fld('s-qty', 'الكمية', 'number', '1', '1') + '<div class="field" style="justify-content:flex-end"><button class="btn btn-primary" id="scan-save">حفظ في المخزون</button></div></div>' +
+        '<div class="tiny muted" style="margin-top:8px">لو الصنف موجود بنفس الفئة والعمر والمركز، الكمية بتتضاف عليه.</div>',
+        '', btn('صورة تانية', 'ghost', 'camera', 'id="scan-again"'));
+  }
+
+  function bindScan() {
+    var drop = document.getElementById('scan-drop'), file = document.getElementById('scan-file');
+    if (!drop || !file) return;
+    drop.onclick = function () { file.click(); };
+    var again = document.getElementById('scan-again');
+    file.onchange = async function () {
+      var f = file.files && file.files[0];
+      if (!f) return;
+      var out = document.getElementById('scan-out');
+      var prev = document.getElementById('scan-preview');
+      var url = URL.createObjectURL(f);
+      prev.innerHTML = '<img id="scan-img" src="' + url + '" style="max-width:100%;max-height:320px;border-radius:var(--r-in);display:block;margin:0 auto">';
+      out.innerHTML = '<div class="card card-pad" style="margin-top:14px"><span class="muted" style="font-size:13px">جاري تحليل الصورة…</span></div>';
+      try {
+        var img = document.getElementById('scan-img');
+        if (img.decode) { try { await img.decode(); } catch (e) {} }
+        var r = await window.Pasma.classify(img);
+        var top = r.top[0];
+        var co = await centerOpts();
+        out.innerHTML = scanForm(top, r, co);
+        bindScanSave();
+      } catch (e) {
+        out.innerHTML = '<div class="card card-pad" style="margin-top:14px"><div class="strong" style="font-size:13.5px">تعذر تحليل الصورة</div><div class="page-sub" style="margin-top:6px">' + esc(e && e.message ? e.message : 'خطأ غير متوقع') + '</div></div>';
+      }
+    };
+  }
+
+  function bindScanSave() {
+    var b = document.getElementById('scan-save');
+    var again = document.getElementById('scan-again');
+    if (again) again.onclick = function () { render(); };
+    if (!b) return;
+    b.onclick = async function () {
+      var cat = V('s-cat'), sub = V('s-sub'), age = V('s-age'), center = V('s-center') || null, qty = Number(V('s-qty')) || 1;
+      if (!sub) { toast('اكتب اسم الصنف'); return; }
+      b.disabled = true; b.textContent = 'جاري الحفظ...';
+      try {
+        var inv = await safeSel('inventory');
+        var ex = inv.filter(function (x) { return x.category === cat && x.subcategory === sub && (x.age_group || '') === age && (x.center_id || null) === center; })[0];
+        if (ex) await mut(sb.from('inventory').update({ quantity: Number(ex.quantity || 0) + qty, updated_at: new Date().toISOString() }).eq('id', ex.id));
+        else await mut(sb.from('inventory').insert({ category: cat, subcategory: sub, age_group: age || 'غير محدد', center_id: center, quantity: qty, min_quantity: LOW }));
+        toast('تمت إضافة ' + qty + ' إلى المخزون');
+        go('inventory');
+      } catch (e) {
+        b.disabled = false; b.textContent = 'حفظ في المخزون';
+        toast('تعذر الحفظ: ' + (e && e.message ? e.message : 'خطأ'));
+      }
+    };
+  }
+
   /* ---------- router ---------- */
   function allowed(s) {
     if (s === 'settings') return true;
@@ -846,6 +931,7 @@
     page.innerHTML = (state.missing ? missingNote() : '') + html;
     window.scrollTo(0, 0);
     if (state.screen === 'new-shipment') bindShip();
+    if (state.screen === 'scan') bindScan();
   }
   function bindShip() {
     var upd = function () { var n = 0, p = 0; document.querySelectorAll('.pick-qty').forEach(function (i) { var q = Number(i.value); if (q > 0) { n++; p += q; } }); var a = document.getElementById('sum-items'), b = document.getElementById('sum-pcs'); if (a) a.textContent = n; if (b) b.textContent = p; };
