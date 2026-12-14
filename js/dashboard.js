@@ -460,6 +460,10 @@
           '<div class="row"><span class="k">مسؤول المخزن</span><span class="v">' + esc(mgr || 'لم يُحدد') + '</span></div>' +
           '<div class="row"><span class="k">المشرف</span><span class="v">' + esc(pname(sup) || 'لم يُحدد') + '</span></div>' +
         '</div>' +
+        (state.role === 'super_admin' ? '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px">' +
+          '<button class="btn btn-sm btn-ghost" data-act="mgr-set" data-center="' + c.id + '">' + (mgr ? 'تغيير مسؤول المخزن' : 'تعيين مسؤول المخزن') + '</button>' +
+          (mgr ? '<button class="btn btn-sm btn-ghost" data-act="mgr-clear" data-center="' + c.id + '">إلغاء التعيين</button>' : '') +
+        '</div>' : '') +
         '<div class="st" style="border-top:1px solid var(--line);padding-top:10px;margin-top:2px">' +
           '<div><div class="v num">' + fmt(cg.review.length) + '</div><div class="l">قيد المراجعة</div></div>' +
           '<div><div class="v num">' + fmt(cg.arrived.length) + '</div><div class="l">وصل</div></div>' +
@@ -775,6 +779,37 @@
       await mut(sb.rpc('set_user_role', { p_email: V('r-email'), p_role: V('r-role'), p_center: V('r-center') || null })); toast('تم تحديث الصلاحية');
     });
   };
+  ACT['mgr-set'] = async function (el) {
+    var center = el.dataset.center;
+    var r = await Promise.all([sel('profiles'), sel('centers'), safeSel('warehouses')]);
+    var pr = r[0], cm = {}, wh = r[2] || [];
+    r[1].forEach(function (c) { cm[c.id] = c.name; });
+    var mgrOf = {};
+    wh.forEach(function (w) { if (w.manager_id) mgrOf[w.manager_id] = cm[w.center_id] || ''; });
+    var admins = pr.filter(function (p) { return p.role === 'admin' && p.is_active !== false; });
+    if (!admins.length) { toast('لا يوجد حساب بدور مسؤول مخزن لتعيينه'); return; }
+    var opts = admins.map(function (p) {
+      var nm = pname(p) || p.email || 'بدون اسم';
+      var where = mgrOf[p.id] ? ' — مسؤول ' + mgrOf[p.id] : (p.center_id ? ' — ' + (cm[p.center_id] || '') : ' — بدون مركز');
+      return [p.id, nm + where];
+    });
+    openModal('تعيين مسؤول المخزن', '<p class="page-sub" style="margin-bottom:12px">' + esc(cm[center] || '') + '</p>' + sfld('m-user', 'مسؤول المخزن', opts, ''), 'تعيين', async function () {
+      var uid = V('m-user');
+      if (!uid) throw new Error('اختر حساباً');
+      var res = await sb.rpc('assign_center_manager', { p_center: center, p_user: uid });
+      if (res && res.error) throw new Error(res.error.message);
+      toast('تم تعيين ' + ((res && res.data && res.data.manager) || 'المسؤول'));
+    });
+  };
+
+  ACT['mgr-clear'] = async function (el) {
+    var center = el.dataset.center;
+    var res = await sb.rpc('assign_center_manager', { p_center: center, p_user: null });
+    if (res && res.error) { toast('تعذر إلغاء التعيين: ' + res.error.message); return; }
+    toast('تم إلغاء تعيين مسؤول المخزن');
+    await render();
+  };
+
   ACT['ship-save'] = async function (el) {
     var sel_ = document.querySelectorAll('.pick-qty'), items = [];
     sel_.forEach(function (i) { var q = Number(i.value); if (q > 0) items.push({ id: i.dataset.qty, q: q, max: Number(i.max) }); });
@@ -950,13 +985,13 @@
   function go(s) { location.hash = '#/' + s; }
   function fromHash() { var h = (location.hash || '').replace(/^#\//, '').split('/'); state.screen = h[0] || 'home'; state.arg = h[1] || null; return render(); }
   document.addEventListener('click', function (e) {
-    var t = e.target.closest('[data-go]'); if (t) { go(t.getAttribute('data-go')); return; }
     var a = e.target.closest('[data-act]');
     if (a) {
       if (a.dataset.act === 'reload') { render(); return; }
       var fn = ACT[a.dataset.act];
       if (fn) { Promise.resolve(fn(a)).catch(function (err) { toast('تعذر تنفيذ الإجراء: ' + err.message); }); return; }
     }
+    var t = e.target.closest('[data-go]'); if (t) { go(t.getAttribute('data-go')); return; }
     var r = e.target.closest('tr[data-href]'); if (r) { location.hash = r.getAttribute('data-href'); return; }
     if (e.target.closest('#bell-btn')) { var pnl = document.getElementById('notif-panel'); if (pnl) pnl.innerHTML = pnl.innerHTML ? '' : notifPanel(); return; }
     if (e.target.closest('#menu-btn')) { document.getElementById('sidebar').classList.toggle('open'); document.getElementById('app').classList.toggle('drawer-open'); return; }
