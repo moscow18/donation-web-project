@@ -3,7 +3,7 @@
 (function () {
   var MODEL = '/models/pasma_pico_256_int8.onnx';
   var LABELS = '/models/pasma_labels.json';
-  var ORT = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.23.0/dist/';
+  var ORT = '/models/ort/';
   var SIZE = 256;
   var ses = null, labels = null, loading = null;
 
@@ -11,7 +11,7 @@
     if (window.ort) return Promise.resolve();
     return new Promise(function (res, rej) {
       var s = document.createElement('script');
-      s.src = ORT + 'ort.min.js';
+      s.src = ORT + 'ort.wasm.min.js';
       s.onload = function () {
         try {
           window.ort.env.wasm.wasmPaths = ORT;

@@ -950,7 +950,7 @@
     if (!drop || !file) return;
     var eng = document.getElementById('scan-eng');
     if (eng && window.Pasma) {
-      eng.textContent = 'جاري تجهيز الموديل… أول مرة بيحمّل حوالي 9 ميجا وبيتخزن على الجهاز بعد كده.';
+      eng.textContent = 'جاري تجهيز الموديل… أول مرة بيحمّل حوالي 21 ميجا وبيتخزن على الجهاز بعد كده.';
       window.Pasma.ready().then(function () { eng.textContent = 'الموديل جاهز.'; })
         .catch(function (e) { eng.textContent = 'تعذر تجهيز الموديل: ' + (e && e.message ? e.message : 'خطأ'); });
     }
