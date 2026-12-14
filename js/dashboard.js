@@ -147,6 +147,7 @@
   var AUTO_NAME = /^[A-Za-z0-9._-]+_[0-9a-f]{4}$/;
   function realName(p) { var n = ((p && (p.full_name || p.name)) || '').trim(); if (!n || PLACEHOLDER_NAME.test(n) || AUTO_NAME.test(n)) return ''; return n; }
   function pname(p) { return realName(p); }
+  function plabel(p) { return realName(p) || ((p && p.email) ? p.email : ''); }
 
   var dcat = function (d) { return d.confirmed_category || d.suggested_category || 'غير محدد'; };
   var dpieces = function (d) { return Number(d.actual_pieces_count || d.pieces_count || 0); };
@@ -448,7 +449,7 @@
       var q = inv.filter(function (x) { return x.center_id === c.id; }).reduce(function (a, x) { return a + Number(x.quantity || 0); }, 0);
       var staff = pr.filter(function (p) { return p.center_id === c.id; }).length;
       var w = wh.filter(function (x) { return x.center_id === c.id; })[0] || null;
-      var mgr = w && w.manager_id ? pname(pr.filter(function (p) { return p.id === w.manager_id; })[0]) : '';
+      var mgr = w && w.manager_id ? plabel(pr.filter(function (p) { return p.id === w.manager_id; })[0]) : '';
       var sup = pr.filter(function (p) { return p.center_id === c.id && p.role === 'supervisor'; })[0];
       var cap = Number(c.capacity || 0), pc = cap ? Math.min(100, Math.round(q * 100 / cap)) : 0, k = pc > 85 ? 'red' : pc > 70 ? 'warn' : '';
       var cg = donGroups(don.filter(function (d) { return d.center_id === c.id; }));
@@ -458,7 +459,7 @@
         '<div class="info-list" style="margin-top:8px;border-top:1px solid var(--line);padding-top:8px">' +
           '<div class="row"><span class="k">المخزن</span><span class="v">' + esc(w ? w.name : '—') + '</span></div>' +
           '<div class="row"><span class="k">مسؤول المخزن</span><span class="v">' + esc(mgr || 'لم يُحدد') + '</span></div>' +
-          '<div class="row"><span class="k">المشرف</span><span class="v">' + esc(pname(sup) || 'لم يُحدد') + '</span></div>' +
+          '<div class="row"><span class="k">المشرف</span><span class="v">' + esc(plabel(sup) || 'لم يُحدد') + '</span></div>' +
         '</div>' +
         (state.role === 'super_admin' ? '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px;flex-wrap:wrap">' +
           '<button class="btn btn-sm btn-ghost" data-act="mgr-set" data-center="' + c.id + '">' + (mgr ? 'تغيير مسؤول المخزن' : 'تعيين مسؤول المخزن') + '</button>' +
@@ -488,12 +489,12 @@
     var g = donGroups(mine);
     var pcs = mine.reduce(function (a, d) { return a + dpieces(d); }, 0);
     var w = wh.filter(function (x) { return x.center_id === c.id; })[0] || null;
-    var mgr = w && w.manager_id ? pname(pr.filter(function (p) { return p.id === w.manager_id; })[0]) : '';
+    var mgr = w && w.manager_id ? plabel(pr.filter(function (p) { return p.id === w.manager_id; })[0]) : '';
     var sup = pr.filter(function (p) { return p.center_id === c.id && p.role === 'supervisor'; })[0];
     var f = state.f.center || 'الكل';
     var map = { 'الكل': g.all, 'قيد المراجعة': g.review, 'وصل': g.arrived, 'مرفوض': g.rejected };
     var list = map[f] || g.all;
-    var sub = [c.area || c.address, w ? 'المخزن: ' + w.name : null, mgr ? 'مسؤول المخزن: ' + mgr : null, sup ? 'المشرف: ' + pname(sup) : null].filter(Boolean).join(' · ');
+    var sub = [c.area || c.address, w ? 'المخزن: ' + w.name : null, mgr ? 'مسؤول المخزن: ' + mgr : null, sup ? 'المشرف: ' + plabel(sup) : null].filter(Boolean).join(' · ');
     var brk = ARRIVED.map(function (st) { var n = g.arrived.filter(function (d) { return d.status === st; }).length; return n ? st + ' ' + fmt(n) : null; }).filter(Boolean).join(' · ') || 'لا يوجد واصل بعد';
     return head(c.name, sub, btn('تحليل المركز', 'ghost', 'chart', 'data-go="analytics/' + c.id + '"')) +
       kpis([['كل التبرعات', fmt(g.all.length), fmt(pcs) + ' قطعة', 'gift'], ['قيد المراجعة', fmt(g.review.length), 'تحتاج قراراً', 'clock'], ['وصل', fmt(g.arrived.length), brk, 'check'], ['مرفوض', fmt(g.rejected.length), 'تبرعات مرفوضة', 'x']]) +
