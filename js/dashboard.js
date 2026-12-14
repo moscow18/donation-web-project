@@ -798,6 +798,7 @@
           '<div class="tiny muted" style="margin-top:6px">الصورة تتحلل على الجهاز نفسه ولا تترفع لأي مكان</div>' +
         '</div>' +
         '<input id="scan-file" type="file" accept="image/*" capture="environment" style="display:none">' +
+        '<div id="scan-eng" class="tiny muted" style="margin-top:10px"></div>' +
         '<div id="scan-preview" style="margin-top:14px"></div>') +
       '<div id="scan-out"></div>';
   };
@@ -825,6 +826,12 @@
   function bindScan() {
     var drop = document.getElementById('scan-drop'), file = document.getElementById('scan-file');
     if (!drop || !file) return;
+    var eng = document.getElementById('scan-eng');
+    if (eng && window.Pasma) {
+      eng.textContent = 'جاري تجهيز الموديل… أول مرة بيحمّل حوالي 9 ميجا وبيتخزن على الجهاز بعد كده.';
+      window.Pasma.ready().then(function () { eng.textContent = 'الموديل جاهز.'; })
+        .catch(function (e) { eng.textContent = 'تعذر تجهيز الموديل: ' + (e && e.message ? e.message : 'خطأ'); });
+    }
     drop.onclick = function () { file.click(); };
     var again = document.getElementById('scan-again');
     file.onchange = async function () {
